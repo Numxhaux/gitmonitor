@@ -45,63 +45,72 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    T["GitHub Tree API + File Content"] --> F["Filter Eligible Text Files (<=120 files, <=80KB)"]
+    T["GitHub Tree API + File Content"] --> F["All README/MD Docs (<=500KB) + <=120 Code Files (<=80KB)"]
     F --> R["Secret Redaction (keys, tokens, .env patterns)"]
     R --> C["Structure-Aware Chunking (chunkText)"]
 
     M["MongoDB Event, Commit, BranchCommit, Branch"] --> AC["buildActivityRagChunks"]
 
-    C --> SHA["Incremental SHA Diff vs stored RagChunk"]
+    C --> SHA["Incremental SHA Diff + ragIndexVersion Check"]
     SHA --> EMB["NVIDIA /embeddings (passage) + Fallback"]
     AC --> EMB
-    EMB --> DB[("RagChunk Collection")]
+    EMB --> DB{"PGVECTOR_DATABASE_URL?"}
+    DB -- set --> PG[("PostgreSQL pgvector: rag_chunks")]
+    DB -- unset --> MONGO[("MongoDB RagChunk Collection")]
 ```
 
-### Key Indexing Stages (`backend/src/services/rag.service.js`)
+### Key Indexing Stages (`backend/src/services/rag.service.js`, `pgvector.service.js`)
 1. **File Selection & Security Filtering (`selectFilesForIndexing`, `isEligibleFile`)**:
-   - Prioritizes: `README*` -> manifests (`package.json`, `pyproject.toml`, `cargo.toml`, `go.mod`) -> docs (`.md`, `.rst`, `.txt`) -> tests -> source files (up to `MAX_INDEXED_FILES = 120`).
-   - Excludes: binaries, files `> 80 KB`, lockfiles, `.env*`, `.npmrc`, `credentials*`, `node_modules`, `dist`, `build`, `coverage`, `fixtures`.
+   - **Always includes all `README*` and Markdown doc files** (`.md`, `.mdx`, `.rst`, up to `500 KB`), regardless of repository size, then prioritizes manifests (`package.json`, `pyproject.toml`, `cargo.toml`, `go.mod`) -> `.txt` docs -> tests -> source files (up to `MAX_INDEXED_FILES = 120` non-doc files, `<= 80 KB`).
+   - Excludes: binaries, oversized code files (`> 80 KB`), lockfiles, `.env*`, `.npmrc`, `credentials*`, `node_modules`, `dist`, `build`, `coverage`, `fixtures`.
    - Redacts private keys, API tokens (`ghp_`, `github_pat_`, `sk-`, `AIza`), and `SECRET=...` assignments before persistence (`redactFileContent`).
    - Handles empty/newly forked repositories (`409` on GitHub Trees API) gracefully as an empty tree.
 2. **Structure-Aware Chunking (`chunkText`)**:
-   - Splits files into line-tracked chunks (`CHUNK_SIZE = 1200`, `CHUNK_OVERLAP = 200`, `MAX_CHUNKS_PER_FILE = 16`).
+   - Splits files into line-tracked chunks (`CHUNK_SIZE = 1200`, `CHUNK_OVERLAP = 200`): up to `MAX_DOC_CHUNKS_PER_FILE = 200` chunks for `README*`/Markdown docs and `MAX_CHUNKS_PER_FILE = 16` for code files.
    - Prefers breaking cleanly before Markdown headings (`#`, `##`, `###`) and code boundaries (`export`, `function`, `class`, `def`, `func`, `router.`, `test(`) without dragging trailing lines across clean boundaries.
-3. **Incremental Git Blob SHA Diffing (`indexRepositoryForRag`)**:
-   - Compares each file's `file.sha` against stored `RagChunk` documents for that repository.
+3. **Incremental Git Blob SHA Diffing & Version Upgrade (`indexRepositoryForRag`)**:
+   - Compares each file's `file.sha` against stored file SHAs in `pgvector` (`getFileShasByRepo`) or MongoDB `RagChunk`.
+   - Tracks `ragIndexVersion` (`CURRENT_RAG_INDEX_VERSION = 2`) on `Repository` so repos indexed under earlier chunk limits automatically upgrade on next retrieval.
    - Only fetches and embeds **new or modified** files, deletes removed paths, and reuses unchanged file chunks.
 4. **Dynamic MongoDB Activity Chunks (`buildActivityRagChunks`)**:
    - Formats the latest `Event` records (including PR/issue `bodySnippet`), deduplicated `Commit` + `BranchCommit` messages with changed files (`+added`, `~modified`, `-removed`), and `Branch` summaries into searchable chunks (`mongodb/recent-events`, `mongodb/recent-commits`, `mongodb/branches`).
-5. **Background Job Queue (`rag-queue.service.js`)**:
-   - `enqueueRepositoryRagIndex` deduplicates concurrent jobs per repository and runs automatically after:
-     - `push.Handler.js` (passes `added`, `modified`, `removed` file hints)
-     - `pull.Handler.js`, `issue.Handler.js`, `generic.Handler.js`
-     - Branch sync completion in `repositories.controller.js`
+   - When `pgvector` is active, `shouldRefreshPgActivityChunks` checks whether newer MongoDB `Event`/`Commit` records exist before re-embedding activity chunks.
+5. **Background Job Queue & Migration (`rag-queue.service.js`, `migrate-rag-to-pgvector.js`)**:
+   - `enqueueRepositoryRagIndex` deduplicates concurrent jobs per repository and runs automatically after `push`, `pull_request`, `issues`, generic webhooks, and branch sync completion.
+   - Run `npm run migrate:pgvector` in `backend/` to migrate existing MongoDB `RagChunk` documents and `"up"` feedback memories into PostgreSQL `pgvector` (supports `--prune-mongo`).
 
 ---
 
-## 3. Retrieval, Query Rewriting & Two-Stage Reranking
+## 3. Retrieval, Query Rewriting, Reranking & Feedback Training
 
 ```mermaid
 flowchart TD
     Q["User Question + History"] --> RW["rewriteSearchQuery"]
     RW --> QE["Embed Query via NVIDIA /embeddings (query)"]
-    QE --> S1{"MONGODB_VECTOR_SEARCH_ENABLED?"}
-    S1 -- true --> AVS["MongoDB Atlas $vectorSearch (Top 24)"]
-    S1 -- false --> HYB["Hybrid Scoring: 0.65 Cosine + 0.35 BM25/Path (Top 24)"]
-    AVS --> S2["Stage 2: rerankChunks"]
+    QE --> S1{"Vector Backend?"}
+    S1 -- "PGVECTOR_DATABASE_URL" --> PG["pgvector Hybrid: HNSW Cosine + tsvector GIN OR + RRF (Top 24)"]
+    S1 -- "MONGODB_VECTOR_SEARCH_ENABLED" --> AVS["MongoDB Atlas $vectorSearch (Top 24)"]
+    S1 -- "Fallback" --> HYB["In-Process Hybrid: 0.65 Cosine + 0.35 BM25/Path (Top 24)"]
+    PG --> S2["Stage 2: rerankChunks + README/Doc Boost"]
+    AVS --> S2
     HYB --> S2
     S2 --> PACK["Pack Top 8 Chunks within 4,200 Token Budget"]
+    QE --> MEM["user_memories + Recent Feedback Reports"]
 ```
 
 1. **Query Rewriting (`rewriteSearchQuery`)**:
    - Short or pronoun-heavy follow-ups (e.g., *"How does it verify that?"*) are rewritten into standalone queries using recent conversation turns (via NVIDIA API, with offline token augmentation fallback).
 2. **Stage 1 — Candidate Retrieval**:
-   - Refreshes live MongoDB activity chunks so newly arrived webhook events are immediately searchable.
-   - Retrieves top `CANDIDATE_K = 24` candidates using either MongoDB Atlas `$vectorSearch` (if enabled) or in-process hybrid scoring (`0.65 * cosineSimilarity + 0.35 * normalizedBM25AndPathScore`).
+   - **`pgvector` Mode (when `PGVECTOR_DATABASE_URL` is set):** Runs parallel HNSW cosine search (`embedding <=> query`) and PostgreSQL `tsvector` GIN `OR` search (`buildOrTsQuery`), fusing both lists via **Reciprocal Rank Fusion** (`fuseHybridRanks`, `RRF_K = 60`).
+   - **MongoDB Mode:** Uses Atlas `$vectorSearch` when `MONGODB_VECTOR_SEARCH_ENABLED=true`, or in-process hybrid scoring (`0.65 * cosineSimilarity + 0.35 * normalizedBM25AndPathScore`).
 3. **Stage 2 — Reranking & Token Budgeting (`rerankChunks`)**:
    - Optionally calls NVIDIA NIM reranker when `NVIDIA_RERANK_URL` is configured.
-   - Applies multi-signal local reranking (exact phrase boost, unique query-token coverage, and activity-vs-code `sourceType` alignment).
+   - Applies multi-signal local reranking (exact phrase boost, unique query-token coverage, activity-vs-code alignment, and `README*`/Markdown doc boosting on explanatory/auth/architecture questions).
    - Packs up to `TOP_K_CHUNKS = 8` chunks within `MAX_RAG_CONTEXT_TOKENS = 4200` (`estimateTokens`).
+4. **Feedback Training & Grounding Guardrails**:
+   - Retrieves matching `user_memories` from `pgvector` plus recent MongoDB feedback confirmations (`"up"`) and user correction reports (`"down"` with `feedbackReason` / `feedbackReport`) via `getRecentFeedbackTrainingMemories`.
+   - Passes `userFeedbackTraining` (`verified_correct` + `user_correction`) into the prompt so future answers follow verified examples and avoid repeating reported mistakes.
+   - If a non-stats question has no matching repository/README context, responds cleanly with `"Not sufficient knowledge from your repository to answer this."` instead of exposing provider failure messages.
 
 ---
 
@@ -115,10 +124,11 @@ Computed in parallel across MongoDB collections:
 
 ### Streaming, Persistence & Citations
 - **SSE Streaming (`POST /api/ai/chat/stream`)**: Emits `status` events (e.g., `"Searching repository RAG index..."`), token `delta` events via `streamNvidiaCompletion`, and a final `done` payload containing `mode`, `analytics`, `sources`, `ragStats`, `sessionId`, and `messageId`.
-- **Persistence & Telemetry**: Saves messages to `ChatSession` and logs latency, retrieval time, chunk counts, token estimates, and user thumbs up/down feedback to `AiTelemetry`.
+- **Persistence & Telemetry**: Saves messages (including `feedback`, `feedbackReason`, and `feedbackReport`) to `ChatSession` and logs latency, retrieval time, chunk counts, token estimates, and feedback to `AiTelemetry`.
 - **Frontend Rendering (`AI.jsx`, `ChatMessage.jsx`)**:
-  - Renders Markdown + GFM tables + `<br>` line breaks safely (`react-markdown`, `remark-gfm`, `rehype-raw`, `rehype-sanitize`).
-  - Displays clickable `RAG Sources` chips with inline snippet previews and direct GitHub line-range links (`htmlUrl/blob/<defaultBranch>/<path>#L<start>-L<end>`).
+  - Displays a shining, project-aware thinking indicator (`ShiningThinkingStatus`) cycling stage-appropriate phrases while waiting for retrieval/generation.
+  - Renders Markdown + GFM tables + `<br>` line breaks safely (`react-markdown`, `remark-gfm`, `rehype-raw`, `rehype-sanitize`) with Dark & Light theme support.
+  - Displays clickable `RAG Sources` chips with inline snippet previews, direct GitHub line-range links (`htmlUrl/blob/<defaultBranch>/<path>#L<start>-L<end>`), one-click copy, and thumbs-up / inline thumbs-down report forms.
 
 ---
 

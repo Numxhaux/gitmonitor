@@ -1,5 +1,7 @@
 # GitHub Monitor
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A full-stack GitHub repository activity monitor, branch/contributor analytics platform, and dual-mode **AI Chat + Repository RAG** assistant.
 
 ---
@@ -9,10 +11,11 @@ A full-stack GitHub repository activity monitor, branch/contributor analytics pl
 - **GitHub OAuth & Repository Onboarding:** Connect owned, collaborator, or forked private repositories (automatic wildcard `*` webhook setup when admin rights exist, or read-only mode for RAG & branch analytics when webhook permissions are unavailable).
 - **Real-Time Webhook Processing:** Verifies `X-Hub-Signature-256` (HMAC-SHA256), deduplicates deliveries by `deliveryId`, and normalizes `push`, `pull_request`, `issues`, and all other GitHub event types into MongoDB.
 - **Branch & Contributor Analytics:** Background sync paginates all branches and historical commits to compute per-branch and repository-wide contributor rankings and commit timing trends.
-- **Dual-Mode AI Chat & Hybrid RAG:**
+- **Dual-Mode AI Chat & Hybrid RAG (`pgvector` + MongoDB):**
   - **General Chat Mode:** Normal OpenAI-style multi-turn conversation via NVIDIA API without touching repository data.
-  - **Repo/GitHub RAG + Stats Mode:** Agentic tool-calling and hybrid search (vector embeddings + BM25/path scoring + reranking) over structure-aware code/doc chunks and live MongoDB commits, PRs, issues, and branches, paired with 30-day & all-time statistics.
-  - **Production UX:** Live SSE token streaming, persistent chat sessions, clickable source previews with GitHub line links, Markdown + GFM table rendering, thumbs up/down feedback, telemetry, and per-user rate limiting.
+  - **Repo/GitHub RAG + Stats Mode:** Agentic tool-calling and hybrid search (PostgreSQL `pgvector` HNSW + `tsvector` RRF fusion, or MongoDB fallback) indexing **all `README*` and Markdown docs in full**, source code chunks, and live MongoDB commits, PRs, issues, and branches—paired with 30-day & all-time statistics.
+  - **Feedback-Trained Assistant:** Thumbs-up confirmations (`verified_correct`) and thumbs-down correction reports (`user_correction`) are stored in MongoDB and `pgvector` (`user_memories`) to guide future responses.
+  - **Production UX:** Live SSE token streaming, shining project-aware thinking status indicator, persistent chat sessions, clickable source previews with GitHub line links, Markdown + GFM tables, one-click copy, **Dark & Light theme switching**, telemetry, and per-user rate limiting.
 
 ---
 
@@ -20,13 +23,20 @@ A full-stack GitHub repository activity monitor, branch/contributor analytics pl
 
 ```text
 gitmonitor/
-├── backend/              # Express 5 REST + SSE API, Mongoose models, webhooks, RAG engine
-├── frontend/             # React 19 + Vite SPA
+├── backend/
+│   ├── scripts/              # MongoDB -> pgvector migration script
+│   ├── src/                  # Express 5 REST + SSE API, Mongoose models, webhooks, RAG engine
+│   └── test/                 # Node.js built-in test runner unit & RAG evaluation tests
+├── frontend/                 # React 19 + Vite SPA (Dark & Light themes)
 ├── docs/
 │   ├── OVERALL_FLOW.md       # System architecture & end-to-end data flows
-│   ├── RAG_FLOW.md           # Dual-mode routing, indexing, retrieval & reranking pipeline
-│   └── API_DOCUMENTATION.md  # Complete REST & SSE API reference
-└── scripts/              # Utility scripts
+│   ├── RAG_FLOW.md           # Dual-mode routing, indexing, retrieval & feedback training
+│   ├── API_DOCUMENTATION.md  # Complete REST & SSE API reference
+│   └── FUTURE_PLAN.md        # Product & technical roadmap
+├── scripts/                  # Utility scripts
+├── CONTRIBUTING.md           # Contributor setup, checks, and PR guidelines
+├── CONTRIBUTORS.md           # Maintainers & community contributors
+└── LICENSE                   # MIT License
 ```
 
 ---
@@ -35,6 +45,7 @@ gitmonitor/
 
 - **Node.js 22+** and **npm**
 - **MongoDB** (local MongoDB or MongoDB Atlas)
+- **PostgreSQL + `pgvector`** *(optional, recommended — e.g., [Neon](https://neon.tech) free tier)* for HNSW + `tsvector` RRF hybrid search and `user_memories`
 - **GitHub OAuth App** (`Client ID` and `Client Secret` from *GitHub → Settings → Developer settings → OAuth Apps*)
 - **NVIDIA API Key** (`NVIDIA_API_KEY` from NVIDIA NIM / `integrate.api.nvidia.com`)
 
@@ -114,6 +125,15 @@ Open **`http://localhost:5173`**.
 | `PGVECTOR_DATABASE_URL` | *(unset)* | Optional PostgreSQL + `pgvector` URL (e.g., Neon). Enables HNSW + full-text RRF hybrid RAG and per-user memory. |
 | `PGVECTOR_EMBEDDING_DIM` | `1024` | Vector dimension for `pgvector` tables (`1024` for `nvidia/nv-embedqa-e5-v5`). |
 
+### Migrating Existing MongoDB RAG Data to `pgvector`
+
+After setting `PGVECTOR_DATABASE_URL` in `backend/.env`:
+```powershell
+cd backend
+npm run migrate:pgvector
+```
+*(Pass `-- --prune-mongo` once verified if you want to strip stored `embedding` arrays from MongoDB `RagChunk` documents.)*
+
 ---
 
 ## Testing & Verification
@@ -138,3 +158,12 @@ npm run build
 - [Overall System Flow](docs/OVERALL_FLOW.md)
 - [RAG & Dual-Mode AI Chat Flow](docs/RAG_FLOW.md)
 - [REST & SSE API Documentation](docs/API_DOCUMENTATION.md)
+- [Future Plan & Roadmap](docs/FUTURE_PLAN.md)
+- [Contributing Guide](CONTRIBUTING.md)
+- [Contributors](CONTRIBUTORS.md)
+
+---
+
+## License
+
+This project is open source under the [MIT License](LICENSE).

@@ -168,7 +168,7 @@ Deactivate the GitHub webhook and pause monitoring (`monitoringEnabled: false`).
 Delete the webhook on GitHub and clear webhook fields while keeping the repository record.
 
 ### `DELETE /api/repositories/:id`
-Delete the GitHub webhook (if configured), remove the repository from MongoDB, delete all associated `Event`, `Commit`, `Branch`, `BranchCommit`, and `RagChunk` records, and unlink `ChatSession` references.
+Delete the GitHub webhook (if configured), remove the repository from MongoDB, delete all associated `Event`, `Commit`, `Branch`, `BranchCommit`, and `RagChunk` records (plus `rag_chunks` rows in `pgvector` when `PGVECTOR_DATABASE_URL` is configured), and unlink `ChatSession` references.
 
 **Response `200`:**
 ```json
@@ -311,16 +311,39 @@ List up to 30 most recent saved chat sessions for the signed-in user (`sessionId
 Create a new chat session (`{ "repositoryId"?: "...", "title"?: "..." }`). Returns `201`.
 
 ### `GET /api/ai/sessions/:sessionId`
-Load a saved chat session with all persisted `messages`.
+Load a saved chat session with all persisted `messages` (including `mode`, `analytics`, `sources`, `ragStats`, `feedback`, `feedbackReason`, and `feedbackReport`).
 
 ### `DELETE /api/ai/sessions/:sessionId`
 Delete a saved chat session.
 
 ### `POST /api/ai/sessions/:sessionId/messages/:messageId/feedback`
-Record user feedback on an assistant message.
+Record user feedback on an assistant message and save it as a training signal (`feedback_up` or `feedback_correction`) in MongoDB and `pgvector` `user_memories` when enabled.
 
-**Body:** `{ "feedback": "up" }` or `{ "feedback": "down" }`  
-**Response `200`:** `{ "messageId": "...", "feedback": "up" }`
+**Body:**
+```json
+{ "feedback": "up" }
+```
+or for reporting an issue / correction:
+```json
+{
+  "feedback": "down",
+  "reason": "Missed README / code",
+  "report": "Should explain both JWT login and GitHub OAuth callback."
+}
+```
+- `reason` (optional string, max `120` chars)
+- `report` (optional string, max `600` chars)
+
+**Response `200`:**
+```json
+{
+  "messageId": "...",
+  "feedback": "down",
+  "feedbackReason": "Missed README / code",
+  "feedbackReport": "Should explain both JWT login and GitHub OAuth callback.",
+  "trained": true
+}
+```
 
 ### `GET /api/ai/telemetry`
 Return aggregated AI usage metrics for the signed-in user:
