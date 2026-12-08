@@ -5,7 +5,6 @@ const commitSchema = new mongoose.Schema(
         sha: {
             type: String,
             required: true,
-            unique: true,
             index: true,
         },
 
@@ -18,17 +17,16 @@ const commitSchema = new mongoose.Schema(
         eventId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Event",
+            required: true,
         },
 
-        authorId: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
-        },
+        authorName: String,
 
-        committerId: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
-        },
+        authorUsername: String,
+
+        committerName: String,
+
+        committerUsername: String,
 
         message: String,
 
@@ -48,5 +46,7 @@ const commitSchema = new mongoose.Schema(
         timestamps: true,
     }
 );
+
+commitSchema.index({ eventId: 1, sha: 1 }, { unique: true });
 
 module.exports = mongoose.model("Commit", commitSchema);

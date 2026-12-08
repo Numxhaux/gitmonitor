@@ -24,10 +24,28 @@ const eventSchema = new mongoose.Schema(
 
         actorId: {
             type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
+            ref: "GitHubActor",
         },
 
+        action: String,
+
+        number: Number,
+
+        title: String,
+
+        bodySnippet: String,
+
+        state: String,
+
+        url: String,
+
+        merged: Boolean,
+
+        occurredAt: Date,
+
         branch: String,
+
+        baseBranch: String,
 
         ref: String,
 

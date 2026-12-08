@@ -153,16 +153,27 @@
   display: grid;
   grid-template-columns: 1.2fr 1fr 1.2fr 1fr 1fr 0.8fr;
   padding: var(--space-3) var(--space-5);
-  border-bottom: 1px solid var(--border);
   font-size: 13px;
   color: var(--text-primary);
   cursor: pointer;
   transition: background var(--transition);
   align-items: center;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  text-align: left;
+  font-family: inherit;
 }
 
 .events-row:hover {
   background: var(--bg-surface-2);
+}
+
+.events-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .events-row:last-child {
@@ -247,6 +258,54 @@
   text-align: center;
   color: var(--text-muted);
   font-size: 14px;
+}
+
+.events-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.events-error button,
+.events-pagination button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+}
+
+.events-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.events-pagination > div {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.events-pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.events-details-loading {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 210;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
 }
 
 /* Responsive */

@@ -6,8 +6,6 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   GitFork as Github,
   Activity,
-  GitPullRequest,
-  CircleDot,
   Zap,
   Bot,
   ArrowRight,
@@ -15,8 +13,6 @@ import {
   Shield,
   Code2,
   Webhook,
-  GitCommit,
-  TrendingUp,
 } from "lucide-react";
 
 import "./LandingPage.css";
@@ -38,8 +34,8 @@ const featItems = [
   ],
   [
     Bell,
-    "Smart Notifications",
-    "Get notified about important events across all your monitored repositories in one place.",
+    "Recent Activity",
+    "Review webhook events across all your monitored repositories in one place.",
     "feature-card-icon--warning",
   ],
   [
@@ -50,46 +46,30 @@ const featItems = [
   ],
   [
     Code2,
-    "Code-level Detail",
-    "Drill into commits, changed files, and diffs to understand exactly what changed and why.",
+    "Commit Details",
+    "Inspect stored commit messages, authors, timestamps, and changed file names.",
     "feature-card-icon--blue",
   ],
   [
     Zap,
-    "Lightning Fast",
-    "Built for speed with WebSocket-powered real-time updates and a responsive, modern interface.",
+    "Repository-specific",
+    "Choose which GitHub repositories and event types you want to monitor.",
     "feature-card-icon--purple",
   ],
 ];
-
-const stats = [
-  [Activity, "794", "Total Events"],
-  [GitCommit, "412", "Pushes"],
-  [GitPullRequest, "198", "Pull Requests"],
-  [CircleDot, "184", "Issues"],
-];
-
-const activities = [
-  [GitCommit, "blue", "Elon Musk pushed 3 commits to main", "green"],
-  [GitPullRequest, "purple", "New pull request opened: OAuth2 flow", "warning"],
-  [CircleDot, "warning", "Issue #23 opened: Rate limiting bug", "red"],
-  [GitPullRequest, "purple", "Pull request #45 merged into main", "green"],
-];
-
-const chart = [40, 65, 30, 90, 72, 25, 18];
 
 const steps = [
   [
     Webhook,
     "01",
-    "Connect a Webhook",
-    "Add a GitHub webhook URL to your repository. GitHub Monitor listens for events automatically.",
+    "Connect a Repository",
+    "Link your GitHub account, choose an accessible repository, and configure its webhook.",
   ],
   [
     Activity,
     "02",
     "Events Flow In",
-    "Pushes, pull requests, and issues arrive in real-time. Everything is stored and organized.",
+    "Pushes, pull requests, and issues are received from GitHub and stored for the dashboard.",
   ],
   [
     Bot,
@@ -181,30 +161,12 @@ function LandingPage() {
           "-=0.5",
         );
 
-      gsap.from(".preview-card", {
+      gsap.from(".preview-live-data", {
         opacity: 0,
         y: 20,
         duration: 0.5,
-        stagger: 0.12,
         delay: 0.8,
         ease: "power2.out",
-      });
-
-      gsap.from(".preview-activity", {
-        opacity: 0,
-        x: -20,
-        duration: 0.4,
-        stagger: 0.1,
-        delay: 1.2,
-        ease: "power2.out",
-      });
-
-      gsap.from(".preview-glow-dot", {
-        scale: 0,
-        duration: 0.4,
-        stagger: 0.08,
-        delay: 1,
-        ease: "back.out(2)",
       });
 
       animateOnScroll(".feature-card");
@@ -271,7 +233,7 @@ function LandingPage() {
         <div className="landing-hero-content">
           <div className="hero-badge">
             <span className="hero-badge-dot" />
-            Real-time GitHub Webhook Monitoring
+            Webhook-powered GitHub monitoring
           </div>
 
           <h1 className="hero-title">
@@ -279,8 +241,8 @@ function LandingPage() {
           </h1>
 
           <p className="hero-subtitle">
-            GitHub Monitor turns repository activity into a clear, real-time
-            view of everything happening across your GitHub repositories.
+            GitHub Monitor turns repository activity into a clear view of
+            everything happening across your connected GitHub repositories.
           </p>
 
           <div className="hero-buttons">
@@ -306,73 +268,21 @@ function LandingPage() {
                 <span />
               </div>
 
-              <div className="preview-window-title">
-                <Github size={14} />
-                github-monitor / main
-              </div>
+              <div className="preview-window-title">GitHub Monitor dashboard</div>
 
-              <div className="preview-window-live">
-                <span className="preview-glow-dot" />
-                Live
-              </div>
+              <div className="preview-window-live">Repository data</div>
             </div>
 
             <div className="preview-window-body">
-              {/* STATS */}
-
-              <div className="preview-stats">
-                {stats.map(([Icon, value, label]) => (
-                  <div className="preview-card" key={label}>
-                    <Icon size={16} />
-
-                    <div>
-                      <span className="preview-card-value">{value}</span>
-
-                      <span className="preview-card-label">{label}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* ACTIVITY */}
-
-              <div className="preview-activity-section">
-                <div className="preview-activity-header">
-                  <span>Recent Activity</span>
-                  <TrendingUp size={14} />
+              <div className="preview-live-data">
+                <Activity size={24} />
+                <div>
+                  <h3>Activity from your repositories</h3>
+                  <p>
+                    Connect a GitHub repository to see its stored events,
+                    commits, pull requests, and issues here.
+                  </p>
                 </div>
-
-                <div className="preview-activity-list">
-                  {activities.map(([Icon, iconClass, text, dotClass]) => (
-                    <div className="preview-activity" key={text}>
-                      <div
-                        className={`preview-activity-icon preview-activity-icon--${iconClass}`}
-                      >
-                        <Icon size={12} />
-                      </div>
-
-                      <span>{text}</span>
-
-                      <span
-                        className={`preview-glow-dot preview-glow-dot--${dotClass}`}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* CHART */}
-
-              <div className="preview-chart">
-                {chart.map((height, i) => (
-                  <div
-                    className="preview-chart-bar"
-                    style={{ height: `${height}%` }}
-                    key={i}
-                  >
-                    <span>{"MTWTFSS"[i]}</span>
-                  </div>
-                ))}
               </div>
             </div>
           </div>
@@ -473,8 +383,8 @@ function LandingPage() {
                 <Bot size={16} />
 
                 <span>
-                  3 push events, 2 pull requests opened, and 1 new issue. Most
-                  active in github-monitor.
+                  The RAG assistant can summarize events and commit details
+                  available from your connected repositories.
                 </span>
               </div>
 
@@ -486,8 +396,8 @@ function LandingPage() {
                 <Bot size={16} />
 
                 <span>
-                  ragul023, sarah-dev, mike-codes, and alex-build contributed
-                  across 4 repositories.
+                  Ask a question to get a summary grounded in your repository
+                  activity.
                 </span>
               </div>
             </div>
@@ -505,7 +415,7 @@ function LandingPage() {
           </div>
 
           <p className="landing-footer-tagline">
-            Real-time repository activity monitoring for developers.
+            Webhook-based repository activity monitoring for developers.
           </p>
 
           <div className="landing-footer-links">
@@ -518,7 +428,7 @@ function LandingPage() {
         </div>
 
         <div className="landing-footer-bottom">
-          <span>Built for developers. Mock data MVP.</span>
+          <span>Built for developers. Connect GitHub to load your repository data.</span>
         </div>
       </footer>
     </div>

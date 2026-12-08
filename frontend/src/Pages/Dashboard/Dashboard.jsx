@@ -1,63 +1,177 @@
-import { useRef, useEffect } from 'react';
-import { gsap } from 'gsap';
-import { Activity, GitCommit, GitPullRequest, CircleDot, GitFork as Github, Calendar, TrendingUp, ChevronRight } from 'lucide-react';
-import StatCard from '../../Components/StatCard/StatCard';
-import ActivityItem from '../../Components/ActivityItem/ActivityItem';
-import { stats, weeklyActivity, recentActivity, repositories } from '../../data/mockData';
-import './Dashboard.css';
+import { useRef, useEffect, useState } from "react";
+import { gsap } from "gsap";
+import {
+  Activity,
+  GitCommit,
+  GitPullRequest,
+  CircleDot,
+  GitFork as Github,
+  Calendar,
+  TrendingUp,
+  ChevronRight,
+  Plus,
+} from "lucide-react";
+import StatCard from "../../Components/StatCard/StatCard";
+import ActivityItem from "../../Components/ActivityItem/ActivityItem";
+import { getDashboard } from "../../api/event.api";
+import "./Dashboard.css";
 
-function Dashboard({ onNavigate }) {
+const relativeTime = (value) => {
+  if (!value) return "Time unknown";
+  const difference = Date.now() - new Date(value).getTime();
+  const minutes = Math.floor(difference / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+};
+
+function Dashboard({
+  selectedRepositoryId,
+  selectedRepository,
+  onNavigate,
+}) {
   const containerRef = useRef(null);
+  const [dashboard, setDashboard] = useState(null);
+  const [error, setError] = useState("");
+  const [loadedKey, setLoadedKey] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const requestKey = JSON.stringify([selectedRepositoryId || "", refreshKey]);
+  const loading = loadedKey !== requestKey;
 
   useEffect(() => {
+    let active = true;
+    getDashboard({
+      repositoryId: selectedRepositoryId || undefined,
+    })
+      .then((response) => {
+        if (active) {
+          setDashboard(response);
+          setError("");
+          setLoadedKey(requestKey);
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(requestError.response?.data?.message || "Unable to load dashboard data");
+          setLoadedKey(requestKey);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [requestKey, selectedRepositoryId]);
+
+  useEffect(() => {
+    if (loading || error || !dashboard || !containerRef.current) return undefined;
     const ctx = gsap.context(() => {
-      gsap.from('.dash-repo-card', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out' });
-      gsap.from('.stat-card', { opacity: 0, y: 20, duration: 0.5, stagger: 0.1, delay: 0.1, ease: 'power2.out' });
-      gsap.from('.dash-activity-item', { opacity: 0, x: -20, duration: 0.4, stagger: 0.08, delay: 0.3, ease: 'power2.out' });
-      gsap.from('.dash-chart-bar', { scaleY: 0, transformOrigin: 'bottom', duration: 0.6, stagger: 0.08, delay: 0.4, ease: 'power2.out' });
+      const animateFromToIfPresent = (selector, fromVars, toVars) => {
+        const targets = gsap.utils.toArray(selector, containerRef.current);
+        if (targets.length) gsap.fromTo(targets, fromVars, toVars);
+      };
+
+      animateFromToIfPresent(
+        ".dash-repo-card",
+        { opacity: 0, y: 20 },
+        { opacity: 1, y: 0, duration: 0.45, ease: "power2.out", clearProps: "transform,opacity" }
+      );
+      animateFromToIfPresent(
+        ".stat-card",
+        { opacity: 0, y: 20 },
+        { opacity: 1, y: 0, duration: 0.45, stagger: 0.08, delay: 0.08, ease: "power2.out", clearProps: "transform,opacity" }
+      );
+      animateFromToIfPresent(
+        ".dash-activity-item",
+        { opacity: 0, x: -20 },
+        { opacity: 1, x: 0, duration: 0.4, stagger: 0.06, delay: 0.16, ease: "power2.out", clearProps: "transform,opacity" }
+      );
+      animateFromToIfPresent(
+        ".dash-chart-bar",
+        { scaleY: 0, transformOrigin: "bottom" },
+        { scaleY: 1, duration: 0.5, stagger: 0.06, delay: 0.2, ease: "power2.out", clearProps: "transform" }
+      );
     }, containerRef);
     return () => ctx.revert();
-  }, []);
+  }, [dashboard, loading, error]);
 
-  const repo = repositories[0];
-  const maxActivity = Math.max(...weeklyActivity.map((d) => d.value));
+  const stats = dashboard?.stats || {
+    totalEvents: 0,
+    pushes: 0,
+    pullRequests: 0,
+    issues: 0,
+  };
+  const weeklyActivity = dashboard?.weeklyActivity || [];
+  const recentActivity = dashboard?.recentActivity || [];
+  const maxActivity = Math.max(1, ...weeklyActivity.map((day) => day.value));
+  const activeRepositories = !selectedRepositoryId;
+  const dateRange = weeklyActivity.length
+    ? `${weeklyActivity[0].date} – ${weeklyActivity[weeklyActivity.length - 1].date}`
+    : "No activity recorded";
+
+  if (loading) {
+    return <div className="dashboard-state glass">Loading dashboard…</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="dashboard-state glass" role="alert">
+        <p>{error}</p>
+        <button type="button" onClick={() => setRefreshKey((current) => current + 1)}>Retry</button>
+      </div>
+    );
+  }
 
   return (
     <div ref={containerRef} className="dashboard">
-      {/* Repository Overview */}
       <div className="dash-repo-card glass">
         <div className="dash-repo-left">
-          <div className="dash-repo-icon">
-            <Github size={24} />
-          </div>
+          <div className="dash-repo-icon"><Github size={24} /></div>
           <div className="dash-repo-info">
-            <h2 className="dash-repo-name">{repo.name}</h2>
+            <h2 className="dash-repo-name">
+              {selectedRepository?.fullName || "All connected repositories"}
+            </h2>
             <div className="dash-repo-meta">
-              <span>{repo.owner}</span>
-              <span className="dash-repo-sep">/</span>
-              <span className={`dash-repo-visibility dash-repo-visibility--${repo.visibility}`}>
-                {repo.visibility}
-              </span>
-              <span className="dash-repo-sep">/</span>
-              <span className="dash-repo-branch">{repo.defaultBranch}</span>
-              <span className="dash-repo-sep">/</span>
-              <span className="dash-repo-lang">{repo.language}</span>
+              {selectedRepository ? (
+                <>
+                  <span>{selectedRepository.visibility}</span>
+                  <span className="dash-repo-sep">/</span>
+                  <span className="dash-repo-branch">{selectedRepository.defaultBranch || "No default branch"}</span>
+                  <span className="dash-repo-sep">/</span>
+                  <span className="dash-repo-lang">{selectedRepository.language || "No language"}</span>
+                </>
+              ) : (
+                <span>Activity from every repository connected to your account</span>
+              )}
             </div>
           </div>
         </div>
         <div className="dash-repo-right">
           <div className="dash-repo-activity-badge">
             <Activity size={14} />
-            <span>Last activity: {repo.lastActivity}</span>
+            <span>{selectedRepository?.webhookActive ? "Webhook active" : "Live data from your account"}</span>
           </div>
-          <button className="dash-repo-link" onClick={() => onNavigate('events')}>
-            View Events
-            <ChevronRight size={16} />
+          <button className="dash-repo-link" onClick={() => onNavigate("events")}>
+            View Events <ChevronRight size={16} />
           </button>
         </div>
       </div>
 
-      {/* Statistics */}
+      {dashboard?.recentActivity?.length === 0 && (
+        <div className="dashboard-empty glass">
+          <p>
+            {activeRepositories
+              ? "No events have arrived yet. Connect a repository to start monitoring activity."
+              : "No events have arrived for this repository yet."}
+          </p>
+          <button type="button" onClick={() => onNavigate("repositories")}>
+            <Plus size={16} /> Manage repositories
+          </button>
+        </div>
+      )}
+
       <div className="dash-stats">
         <StatCard icon={Activity} label="Total Events" value={stats.totalEvents} accent="blue" />
         <StatCard icon={GitCommit} label="Pushes" value={stats.pushes} accent="green" />
@@ -65,56 +179,49 @@ function Dashboard({ onNavigate }) {
         <StatCard icon={CircleDot} label="Issues" value={stats.issues} accent="warning" />
       </div>
 
-      {/* Main Grid */}
       <div className="dash-grid">
-        {/* Recent Activity */}
         <div className="dash-activity-panel glass">
           <div className="dash-panel-header">
-            <h3 className="dash-panel-title">
-              <Activity size={18} />
-              Recent Activity
-            </h3>
-            <button className="dash-panel-link" onClick={() => onNavigate('events')}>
-              View all
-              <ChevronRight size={14} />
+            <h3 className="dash-panel-title"><Activity size={18} /> Recent Activity</h3>
+            <button className="dash-panel-link" onClick={() => onNavigate("events")}>
+              View all <ChevronRight size={14} />
             </button>
           </div>
           <div className="dash-activity-list">
-            {recentActivity.map((item) => (
+            {recentActivity.length ? recentActivity.map((item) => (
               <div key={item.id} className="dash-activity-item">
-                <ActivityItem activity={item} />
+                <ActivityItem activity={{ ...item, timestamp: relativeTime(item.timestamp) }} />
               </div>
-            ))}
+            )) : (
+              <p className="dashboard-panel-empty">Activity will appear here after GitHub sends an event.</p>
+            )}
           </div>
         </div>
 
-        {/* 7-Day Activity Chart */}
         <div className="dash-chart-panel glass">
           <div className="dash-panel-header">
-            <h3 className="dash-panel-title">
-              <TrendingUp size={18} />
-              7-Day Activity
-            </h3>
-            <span className="dash-chart-total">{stats.totalEvents} events</span>
+            <h3 className="dash-panel-title"><TrendingUp size={18} /> 7-Day Activity</h3>
+            <span className="dash-chart-total">{stats.totalEvents} events total</span>
           </div>
           <div className="dash-chart">
-            {weeklyActivity.map((d) => (
-              <div key={d.day} className="dash-chart-col">
+            {weeklyActivity.map((day) => (
+              <div key={day.date} className="dash-chart-col">
                 <div className="dash-chart-bar-wrap">
                   <div
                     className="dash-chart-bar"
-                    style={{ height: `${(d.value / maxActivity) * 100}%` }}
+                    style={{ height: `${day.value ? Math.max(8, (day.value / maxActivity) * 100) : 0}%` }}
+                    title={`${day.value} events`}
                   >
-                    <span className="dash-chart-value">{d.value}</span>
+                    {day.value > 0 && <span className="dash-chart-value">{day.value}</span>}
                   </div>
                 </div>
-                <span className="dash-chart-day">{d.day}</span>
+                <span className="dash-chart-day">{day.day}</span>
               </div>
             ))}
           </div>
           <div className="dash-chart-footer">
             <Calendar size={14} />
-            <span>Aug 19 - Aug 25, 2026</span>
+            <span>{dateRange}</span>
           </div>
         </div>
       </div>

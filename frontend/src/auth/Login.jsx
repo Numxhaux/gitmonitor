@@ -16,7 +16,6 @@ import {
   Zap,
 } from "lucide-react";
 
-import { FaGithub } from "react-icons/fa";
 import { toast } from "sonner";
 
 import "./Auth.css";
@@ -58,21 +57,11 @@ function Login() {
         y: 15,
       });
 
-      gsap.set(".github-btn", {
-        opacity: 0,
-        y: 15,
-      });
-
       gsap.set(".auth-divider", {
         opacity: 0,
       });
 
       gsap.set(".form-group", {
-        opacity: 0,
-        y: 10,
-      });
-
-      gsap.set(".remember", {
         opacity: 0,
         y: 10,
       });
@@ -112,15 +101,6 @@ function Login() {
           "-=0.25"
         )
         .to(
-          ".github-btn",
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.4,
-          },
-          "-=0.15"
-        )
-        .to(
           ".auth-divider",
           {
             opacity: 1,
@@ -135,15 +115,6 @@ function Login() {
             y: 0,
             stagger: 0.08,
             duration: 0.35,
-          },
-          "-=0.1"
-        )
-        .to(
-          ".remember",
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.3,
           },
           "-=0.1"
         )
@@ -219,10 +190,6 @@ function Login() {
     }
   };
 
-  const handleGithubLogin = () => {
-    console.log("GitHub OAuth");
-  };
-
   return (
     <div ref={pageRef} className="auth-page grid-bg">
 
@@ -276,27 +243,8 @@ function Login() {
 
             </div>
 
-            {/* GITHUB */}
-            <button
-              type="button"
-              className="github-btn"
-              onClick={handleGithubLogin}
-            >
-              <FaGithub size={19} />
-
-              <span>
-                Continue with GitHub
-              </span>
-
-            </button>
-
-            {/* DIVIDER */}
             <div className="auth-divider">
-
-              <span>
-                or continue with email
-              </span>
-
+              <span>Sign in with your email and password</span>
             </div>
 
             {/* FORM */}
@@ -340,10 +288,6 @@ function Login() {
 
                   </label>
 
-                  <a href="#forgot">
-                    Forgot password?
-                  </a>
-
                 </div>
 
                 <div className="password-wrapper">
@@ -379,17 +323,6 @@ function Login() {
                 </div>
 
               </div>
-
-              {/* REMEMBER */}
-              <label className="remember">
-
-                <input type="checkbox" />
-
-                <span>
-                  Remember me
-                </span>
-
-              </label>
 
               {/* SUBMIT */}
               <button
@@ -462,100 +395,38 @@ function Login() {
                 repository activity from one place.
               </p>
 
-              {/* ACTIVITY CARD */}
+              {/* SUPPORTED EVENTS */}
               <div className="activity-card">
-
                 <div className="activity-top">
-
-                  <div>
-
-                    <span className="mini-status" />
-
-                    Live activity
-
-                  </div>
-
-                  <span className="activity-time">
-                    now
-                  </span>
-
+                  <span>Supported webhook events</span>
                 </div>
-
-                {/* PUSH */}
                 <div className="activity-row">
-
                   <div className="activity-event push">
-
                     <GitBranch size={15} />
-
                   </div>
-
                   <div>
-
-                    <strong>
-                      Push event
-                    </strong>
-
-                    <span>
-                      main branch updated
-                    </span>
-
+                    <strong>Pushes</strong>
+                    <span>Commit details and changed files</span>
                   </div>
-
-                  <span className="event-dot" />
-
                 </div>
-
-                {/* PR */}
                 <div className="activity-row">
-
                   <div className="activity-event pr">
-
                     <GitPullRequest size={15} />
-
                   </div>
-
                   <div>
-
-                    <strong>
-                      Pull request
-                    </strong>
-
-                    <span>
-                      New PR opened
-                    </span>
-
+                    <strong>Pull requests</strong>
+                    <span>Title, action, and state</span>
                   </div>
-
-                  <span className="event-dot" />
-
                 </div>
-
-                {/* ISSUE */}
                 <div className="activity-row">
-
                   <div className="activity-event issue">
-
                     <CircleDot size={15} />
-
                   </div>
-
                   <div>
-
-                    <strong>
-                      Issue
-                    </strong>
-
-                    <span>
-                      Issue activity detected
-                    </span>
-
+                    <strong>Issues</strong>
+                    <span>Title, action, and state</span>
                   </div>
-
-                  <span className="event-dot" />
-
                 </div>
-
               </div>
 
               {/* FOOTER */}
@@ -574,13 +445,6 @@ function Login() {
         </div>
 
         {/* FOOTER */}
-        <p className="auth-footer">
-
-          By continuing, you agree to our
-          Terms and Privacy Policy.
-
-        </p>
-
       </div>
 
     </div>

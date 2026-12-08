@@ -49,6 +49,27 @@
   gap: var(--space-4);
 }
 
+.repos-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-7);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.repos-empty h2 {
+  color: var(--text-primary);
+  font-size: 18px;
+}
+
+.repos-empty p {
+  max-width: 440px;
+  font-size: 14px;
+}
+
 /* Modal */
 .repos-modal-overlay {
   position: fixed;
@@ -71,6 +92,8 @@
   border-radius: var(--radius-xl);
   z-index: 200;
   animation: modal-in 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
 }
 
 @keyframes modal-in {
@@ -136,6 +159,54 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: var(--space-2);
+}
+
+.repos-modal-field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: var(--space-2);
+}
+
+.repos-modal-repository-select {
+  width: 100%;
+  padding: var(--space-3);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+}
+
+.repos-modal-hint {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.repos-modal-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.repos-modal-error {
+  margin-top: var(--space-3);
+  color: var(--error);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.repos-modal-error button {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--accent);
+  text-decoration: underline;
 }
 
 .repos-modal-input-wrap {

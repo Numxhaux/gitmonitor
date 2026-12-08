@@ -1,16 +1,44 @@
-# React + Vite
+# GitHub Monitor frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React application built with Vite. The frontend calls the backend API; it does
+not contain OAuth client secrets, database credentials, JWT signing keys, or
+webhook secrets.
 
-Currently, two official plugins are available:
+## Setup
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From this directory:
 
-## React Compiler
+```powershell
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Set `VITE_API_BASE_URL` in `.env` to the backend API base URL, including `/api`
+and without a trailing slash. For local development, use:
 
-## Expanding the ESLint configuration
+```text
+VITE_API_BASE_URL=http://localhost:5000/api
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+For deployment, set it to the public HTTPS API URL, for example:
+
+```text
+VITE_API_BASE_URL=https://api.example.com/api
+```
+
+Vite embeds `VITE_` variables in browser code. They are public configuration,
+not secrets. Never put GitHub OAuth secrets, JWT signing keys, database
+connection strings, or webhook secrets in this file.
+
+The backend's `FRONTEND_URL` must match the frontend origin (for example
+`https://app.example.com`) so OAuth redirects and CORS use the deployed site.
+See [the backend setup documentation](../backend/ReadMe.md#local-setup-and-environment-configuration)
+for backend variables, OAuth callback configuration, and webhook URL guidance.
+
+## Available scripts
+
+- `npm run dev` — start the Vite development server.
+- `npm run build` — create a production build in `dist`.
+- `npm run lint` — run ESLint.
+- `npm run preview` — preview the production build locally.

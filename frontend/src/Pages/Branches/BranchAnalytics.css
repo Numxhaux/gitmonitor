@@ -1,0 +1,505 @@
+.branch-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.branch-header,
+.branch-section-header,
+.branch-commit-header,
+.branch-commit-pagination,
+.branch-commit-pagination > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.branch-header h1 {
+  color: var(--text-primary);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.branch-header p,
+.branch-section-header > div > span,
+.branch-commit-header > span {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-top: var(--space-1);
+}
+
+.branch-sync-button,
+.branch-commit-pagination button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background: var(--bg-surface-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.branch-sync-button:hover:not(:disabled),
+.branch-commit-pagination button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}
+
+.branch-sync-button:disabled,
+.branch-commit-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.branch-spin {
+  animation: branch-spin 1.2s linear infinite;
+}
+
+@keyframes branch-spin {
+  to { transform: rotate(360deg); }
+}
+
+.branch-sync-status,
+.branch-sync-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.branch-sync-status {
+  border: 1px solid var(--border);
+}
+
+.branch-sync-status svg {
+  color: var(--accent);
+}
+
+.branch-sync-error {
+  border: 1px solid var(--error);
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.branch-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.branch-metric {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  min-height: 84px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+}
+
+.branch-metric svg {
+  grid-row: span 2;
+  color: var(--accent);
+}
+
+.branch-metric strong {
+  color: var(--text-primary);
+  font-size: 21px;
+}
+
+.branch-metric span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.branch-activity-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.branch-activity-summary strong {
+  color: var(--text-primary);
+  margin-right: 3px;
+}
+
+.branch-inventory,
+.branch-details {
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.branch-section-header {
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.branch-section-header h2,
+.branch-commit-header h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.branch-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(100%, 260px);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+  color: var(--text-muted);
+}
+
+.branch-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.branch-search input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.branch-list-header,
+.branch-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.3fr) minmax(180px, 1.2fr) minmax(160px, 1fr) minmax(120px, 0.8fr);
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+}
+
+.branch-list-header {
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.branch-row {
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  background: transparent;
+  transition: background var(--transition), color var(--transition);
+}
+
+.branch-row:last-child {
+  border-bottom: 0;
+}
+
+.branch-row:hover,
+.branch-row--selected {
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+}
+
+.branch-row-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.branch-row-name > svg {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.branch-protected,
+.branch-protection-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.branch-protected svg,
+.branch-protection-badge.is-protected {
+  color: var(--success);
+}
+
+.branch-row-head,
+.branch-row-counts {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.branch-row-head > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-row-head small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.branch-empty {
+  padding: var(--space-5);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.branch-details > .branch-section-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.branch-head-commit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: var(--space-4) var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+}
+
+.branch-head-commit > div,
+.branch-commit-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.branch-head-commit > div > span {
+  color: var(--accent-hover);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.branch-head-commit strong,
+.branch-commit-copy strong {
+  color: var(--text-primary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.branch-head-commit small,
+.branch-commit-copy > span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.branch-head-link,
+.branch-commit-row > a {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.branch-head-link:hover,
+.branch-commit-row > a:hover {
+  color: var(--accent-hover);
+}
+
+.branch-local-activity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  padding: 0 var(--space-5) var(--space-4);
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.branch-local-activity strong {
+  color: var(--text-primary);
+}
+
+.branch-contributor-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 0 var(--space-5);
+}
+
+.branch-contributor-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.branch-contributor-row > img,
+.branch-contributor-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--bg-surface-2);
+  color: var(--accent-hover);
+  object-fit: cover;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.branch-contributor-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.branch-contributor-name strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-contributor-name small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-contributor-commits {
+  color: var(--text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.branch-commit-header {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.branch-commit-list {
+  border-top: 1px solid var(--border);
+}
+
+.branch-commit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.branch-commit-copy p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.branch-commit-pagination {
+  padding: var(--space-4) var(--space-5);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.branch-history-note {
+  margin: 0;
+  padding: 0 var(--space-5) var(--space-4);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 1050px) {
+  .branch-list-header,
+  .branch-row {
+    grid-template-columns: minmax(180px, 1.2fr) minmax(170px, 1fr) minmax(145px, 1fr);
+  }
+
+  .branch-list-header span:last-child,
+  .branch-row > span:last-child {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .branch-header,
+  .branch-section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .branch-sync-button,
+  .branch-search {
+    width: 100%;
+  }
+
+  .branch-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .branch-contributor-list {
+    grid-template-columns: 1fr;
+  }
+
+  .branch-list-header {
+    display: none;
+  }
+
+  .branch-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .branch-row > span:last-child {
+    display: flex;
+  }
+
+  .branch-activity-summary {
+    gap: var(--space-3);
+  }
+}

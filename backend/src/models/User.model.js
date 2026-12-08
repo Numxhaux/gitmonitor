@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema(
   {
-    // GitHub account ID
+    // Optional GitHub account linked to this Monitor account.
     githubId: {
       type: Number,
       unique: true,
@@ -16,7 +16,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
-    // GitHub username
+    // Profile details for the linked GitHub account.
     githubUsername: {
       type: String,
       trim: true,
@@ -45,7 +45,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
-    // GitHub OAuth access token
+    // OAuth credential for the linked account; never use webhook actors as owners.
     githubAccessToken: {
       type: String,
       select: false,

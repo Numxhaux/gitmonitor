@@ -15,8 +15,8 @@ const statusConfig = {
 };
 
 function ActivityItem({ activity }) {
-  const type = typeConfig[activity.type];
-  const status = statusConfig[activity.status];
+  const type = typeConfig[activity.type] || typeConfig.push;
+  const status = statusConfig[activity.status] || statusConfig.success;
   const TypeIcon = type.icon;
   const StatusIcon = status.icon;
 

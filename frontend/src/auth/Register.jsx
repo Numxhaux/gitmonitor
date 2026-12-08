@@ -13,7 +13,6 @@ import {
   Activity,
   Sparkles,
 } from "lucide-react";
-import { FaGithub } from "react-icons/fa";
 import "./Auth.css";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -62,11 +61,6 @@ useEffect(() => {
       y: 15,
     });
 
-    gsap.set(".github-btn", {
-      opacity: 0,
-      y: 15,
-    });
-
     gsap.set(".auth-divider", {
       opacity: 0,
     });
@@ -109,15 +103,6 @@ useEffect(() => {
           duration: 0.4,
         },
         "-=0.25"
-      )
-      .to(
-        ".github-btn",
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.4,
-        },
-        "-=0.15"
       )
       .to(
         ".auth-divider",
@@ -211,10 +196,6 @@ const handleRegister = async (e) => {
     setLoading(false);
   }
 };
-  const handleGithubRegister = () => {
-    console.log("GitHub OAuth");
-  };
-
   return (
     <div ref={pageRef} className="auth-page grid-bg">
       <div className="auth-glow" />
@@ -260,20 +241,8 @@ const handleRegister = async (e) => {
               </p>
             </div>
 
-            {/* GitHub */}
-            <button
-              type="button"
-              className="github-btn"
-              onClick={handleGithubRegister}
-            >
-              <FaGithub size={19} />
-
-              <span>Continue with GitHub</span>
-            </button>
-
-            {/* Divider */}
             <div className="auth-divider auth-form-element">
-              <span>or register with email</span>
+              <span>Create an account with your email</span>
             </div>
 
             {/* Error */}
@@ -468,9 +437,8 @@ const handleRegister = async (e) => {
           </div>
         </div>
 
-        {/* Footer */}
         <p className="auth-footer">
-          By creating an account, you agree to our Terms and Privacy Policy.
+          After creating your account, connect GitHub to add repositories.
         </p>
 
       </div>

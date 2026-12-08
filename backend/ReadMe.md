@@ -6,6 +6,159 @@ In this project, we use GitHub Webhooks to receive repository events automatical
 
 ---
 
+## Local setup and environment configuration
+
+The backend and frontend are separate Node.js applications. Install dependencies
+from each directory and keep the real environment files local:
+
+```powershell
+Set-Location backend
+npm install
+Copy-Item .env.example .env
+```
+
+Edit `backend/.env` with values for your machine. The example contains
+placeholders only:
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | Backend HTTP port. The sample uses `5000`; the frontend API URL and local tunnel must use the same port. |
+| `MONGODB_URI` | MongoDB connection string. The sample targets a local database; use a private database user and TLS for hosted MongoDB. |
+| `JWT_SECRET_KEY` | High-entropy signing key for Monitor login tokens. Use a different secret for each environment. |
+| `GITHUB_CLIENT_ID` | GitHub OAuth App client ID. |
+| `GITHUB_CLIENT_SECRET` | GitHub OAuth App secret. Keep this on the backend only. |
+| `GITHUB_CALLBACK_URL` | Exact OAuth callback registered in GitHub, normally `http://localhost:5000/api/auth/github/callback` locally. |
+| `FRONTEND_URL` | Frontend origin used for OAuth redirects and backend CORS, without a trailing slash. Local default: `http://localhost:5173`. |
+| `BACKEND_PUBLIC_URL` | Public backend origin, such as `https://api.example.com`. Used to configure each repository webhook at `<BACKEND_PUBLIC_URL>/api/webhooks/github`. |
+| `GITHUB_WEBHOOK_SECRET` | Strong secret shared with GitHub webhook configuration. The backend verifies each `X-Hub-Signature-256` header before processing a delivery. |
+| `NVIDIA_API_KEY` | Backend-only key for NVIDIA's hosted chat API. Selected repository snippets and aggregate analytics, including private repositories, are sent to NVIDIA. |
+| `NVIDIA_API_BASE_URL` | NVIDIA API base. Default: `https://integrate.api.nvidia.com/v1`. |
+| `NVIDIA_CHAT_MODEL` | Chat model slug. Default: `nvidia/nemotron-3.5-lightning-30b-a3b`. |
+
+For local GitHub OAuth, create a GitHub OAuth App and register the exact value
+of `GITHUB_CALLBACK_URL`. For deployment, register the HTTPS callback URL for
+that environment, for example
+`https://api.example.com/api/auth/github/callback`.
+
+The GitHub webhook delivery URL is:
+
+```text
+<BACKEND_PUBLIC_URL>/api/webhooks/github
+```
+
+Use the same strong webhook secret in GitHub and the backend environment. Do not put OAuth secrets, JWT
+signing keys, database credentials, or webhook secrets in frontend variables:
+Vite exposes variables prefixed with `VITE_` to browser code.
+
+## Repository onboarding and live data
+
+After creating a Monitor account and linking a GitHub account, use **Add
+Repository** in the application. The backend lists repositories accessible to
+that linked GitHub account. Selecting one creates or updates a repository
+webhook subscribed to all GitHub event types, then stores the repository as
+owned by the signed-in Monitor user. Existing active repositories can be
+updated with **Enable all events** on their repository card. The public backend
+URL must be reachable by GitHub over HTTPS outside local development.
+
+The dashboard, repository list, event list, event details, and recent activity
+are loaded from MongoDB-backed API endpoints. Pushes, pull requests, issues, and
+other repository webhook deliveries are stored with their contributor and
+branch metadata where available. The AI page analyzes repository files and
+stored webhook/commit activity for repositories connected to the Monitor user.
+
+Authenticated API routes:
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/repositories` | List repositories connected to the Monitor user, with event counts. |
+| `GET /api/repositories/available` | List repositories available to the linked GitHub account. |
+| `POST /api/repositories` | Connect a repository and configure its webhook. |
+| `POST /api/repositories/:id/webhook` | Update a connected repository webhook to receive all event types. |
+| `GET /api/repositories/:id/branches` | Read the repository's synced branch inventory and repository-wide branch analytics. |
+| `GET /api/repositories/:id/branches/sync` | Read background branch-sync progress. |
+| `POST /api/repositories/:id/branches/sync` | Start a background sync of all branches and complete commit history. |
+| `GET /api/repositories/:id/branch-commits?branch=<name>` | Read paginated commit history for a branch. |
+| `GET /api/repositories/:id/branch-contributors?branch=<name>` | Read paginated contributor totals for a branch. |
+| `PATCH /api/repositories/:id/pause` | Pause monitoring while keeping the GitHub webhook configured. |
+| `DELETE /api/repositories/:id/webhook` | Delete the GitHub webhook and pause event collection. |
+| `DELETE /api/repositories/:id` | Legacy alias to delete the webhook and pause event collection. |
+| `GET /api/events` | List owned repository events with type, branch, actor, search, date, and pagination filters. |
+| `GET /api/events/filters` | List available event types, branches, and contributors for filtering. |
+| `GET /api/events/:id` | Load an event and its persisted commit details. |
+| `GET /api/events/dashboard` | Return dashboard totals, weekly activity, and recent events. |
+| `GET /api/ai/repositories` | List repositories connected to the signed-in Monitor user from MongoDB. |
+| `POST /api/ai/chat` | Analyze repository file context and stored activity for an owned repository. |
+
+## Repository activity analysis
+
+The AI page uses the signed-in user's GitHub OAuth access token to read the
+selected repository's default-branch tree and retrieve a bounded set of README,
+test, manifest, and query-relevant source files. It skips common generated,
+dependency, fixture, lock, and credential files; redacts common secret formats;
+and limits retrieved context to ten files and 24,000 characters. It also reads
+MongoDB webhook/commit analytics: recent activity covers the last 30 UTC
+calendar days, while historical branch analytics use the stored branch
+inventory and deduplicated branch commits. Contributor rankings are based on
+unique stored branch commits. Full contributor history requires a completed
+branch sync. Answers cite the repository paths used as context when applicable.
+
+The user's question, selected repository file snippets, and aggregate statistics
+are sent to NVIDIA's hosted chat API for both public and private repositories.
+This is disclosed in the AI page; do not enable this integration for repositories
+whose content must not leave your environment. Set `NVIDIA_API_KEY`,
+`NVIDIA_API_BASE_URL`, and `NVIDIA_CHAT_MODEL` in `backend/.env`; keep the API
+key backend-only. The default model is
+`nvidia/nemotron-3.5-lightning-30b-a3b`. Trial availability, model access, and
+rate limits depend on the NVIDIA account; check the current catalog terms and
+quota rather than assuming unlimited free usage. The repository must be
+connected to the signed-in Monitor user and have webhook/commit records in the
+database to provide analytics.
+
+The older vector index is no longer queried by this workflow. Previously
+generated vector documents, if present in MongoDB, are not used or sent. Never
+place the NVIDIA key in frontend configuration.
+
+Webhook deliveries are signature-verified and associated only with a
+repository already connected to the Monitor user. GitHub senders are stored as
+actors, not treated as Monitor account owners. Redelivered webhook events are
+deduplicated by GitHub's delivery ID.
+
+Branch analytics sync paginates GitHub's branch and commit APIs. Large
+repositories can take time or encounter GitHub API rate limits; the sync status
+endpoint reports progress and any failure. The original creator and creation
+date of an existing branch are not available from GitHub's current branch API.
+Those fields are recorded only for branch-creation webhooks received after
+monitoring is enabled.
+
+Start the backend:
+
+```powershell
+npm run dev
+```
+
+In another terminal, configure and start the frontend:
+
+```powershell
+Set-Location frontend
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+
+`frontend/.env` should set `VITE_API_BASE_URL` to the backend API base, including
+`/api` and omit a trailing slash (local example:
+`http://localhost:5000/api`). For production, set it to
+the public HTTPS API base URL, such as `https://api.example.com/api`, and set
+the backend's `FRONTEND_URL` to the deployed frontend origin. Configure
+`BACKEND_PUBLIC_URL` as the deployed backend origin. Use separate credentials
+and URLs for development, staging, and production.
+
+Never commit `.env` files. Commit only the placeholder `.env.example` files;
+production secrets should be injected using the deployment platform's secret
+manager.
+
+---
+
 ## Project Overview
 
 Instead of continuously checking GitHub for changes, we use Webhooks.
@@ -28,7 +181,7 @@ Event Processing
 MongoDB
        |
        v
-WebSocket
+Authenticated REST API
        |
        v
 React Dashboard
@@ -179,7 +332,7 @@ Event Dispatcher
     |
     +---- issues ----------> Issue Handler
     |
-    +---- workflow_run ----> CI/CD Handler
+    +---- other events ----> Generic Event Handler
 ```
 
 This keeps the controller simple instead of putting all event processing code inside it.
@@ -188,35 +341,10 @@ This keeps the controller simple instead of putting all event processing code in
 
 ## Event Types
 
-I am planning to support these main GitHub events.
-
-### Code
-
-- `push`
-- `create`
-- `delete`
-
-### Pull Requests
-
-- `pull_request`
-- `pull_request_review`
-
-### Issues
-
-- `issues`
-- `issue_comment`
-
-### CI/CD
-
-- `workflow_run`
-- `workflow_job`
-- `deployment_status`
-
-### Releases
-
-- `release`
-
-I will add these events one by one instead of trying to implement everything at once.
+Connected repository webhooks subscribe to all GitHub event types. Pushes,
+pull requests, and issues use specialized handlers; other repository events
+are stored by the generic handler, including their actor and available branch
+metadata. Ping deliveries are ignored because they only validate webhook setup.
 
 ---
 
@@ -506,7 +634,10 @@ WebSocket can be used for:
 
 ## Webhook Security
 
-Later, I will verify GitHub's webhook signature before processing the request.
+The webhook controller verifies GitHub's SHA-256 signature over the original
+request body before dispatching an event. Configure `GITHUB_WEBHOOK_SECRET`
+both in the backend environment and in the GitHub webhook. Delivery IDs are
+used to make retries idempotent.
 
 ```text
 GitHub

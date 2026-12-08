@@ -1,16 +1,27 @@
-import { useRef, useEffect, useState } from 'react';
-import { gsap } from 'gsap';
-import { Search, GitCommit, GitPullRequest, CircleDot, ChevronDown, X } from 'lucide-react';
-import EventDetails from '../../Components/EventDetails/EventDetails';
-import { events } from '../../data/mockData';
-import './Events.css';
+import { useRef, useEffect, useState } from "react";
+import { gsap } from "gsap";
+import { Search, Activity, GitCommit, GitPullRequest, CircleDot, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import EventDetails from "../../Components/EventDetails/EventDetails";
+import { getEvent, getEventFilters, getEvents } from "../../api/event.api";
+import "./Events.css";
 
-const eventTypes = [
-  { value: 'all', label: 'All Events' },
-  { value: 'push', label: 'Push' },
-  { value: 'pull_request', label: 'Pull Request' },
-  { value: 'issue', label: 'Issue' },
+const defaultEventTypes = [
+  { value: "all", label: "All Events" },
+  { value: "push", label: "Push" },
+  { value: "pull_request", label: "Pull Request" },
+  { value: "issue", label: "Issue" },
 ];
+
+const getEventTypeLabel = (value) => {
+  const knownType = defaultEventTypes.find((type) => type.value === value);
+  if (knownType) return knownType.label;
+  return value
+    .split(/[_-]/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+};
 
 const typeIcons = {
   push: GitCommit,
@@ -19,92 +30,211 @@ const typeIcons = {
 };
 
 const statusStyles = {
-  success: 'green',
-  open: 'warning',
-  merged: 'purple',
-  closed: 'red',
+  success: "green",
+  open: "warning",
+  merged: "purple",
+  closed: "red",
 };
 
-function Events() {
+function Events({ selectedRepositoryId }) {
   const containerRef = useRef(null);
-  const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState('all');
-  const [branchFilter, setBranchFilter] = useState('all');
-  const [userFilter, setUserFilter] = useState('all');
+  const detailRequestRef = useRef(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get("search") || "";
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [eventTypeOptions, setEventTypeOptions] = useState(defaultEventTypes);
+  const [branchFilter, setBranchFilter] = useState("all");
+  const [userFilter, setUserFilter] = useState("all");
+  const [events, setEvents] = useState([]);
+  const [branches, setBranches] = useState(["all"]);
+  const [users, setUsers] = useState(["all"]);
+  const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 0, limit: 25 });
+  const [error, setError] = useState("");
+  const [loadedKey, setLoadedKey] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
-
-  const branches = ['all', ...new Set(events.map((e) => e.branch))];
-  const users = ['all', ...new Set(events.map((e) => e.user))];
-
-  const filtered = events.filter((e) => {
-    const matchSearch =
-      e.repository.toLowerCase().includes(search.toLowerCase()) ||
-      e.user.toLowerCase().includes(search.toLowerCase()) ||
-      e.branch.toLowerCase().includes(search.toLowerCase());
-    const matchType = typeFilter === 'all' || e.type === typeFilter;
-    const matchBranch = branchFilter === 'all' || e.branch === branchFilter;
-    const matchUser = userFilter === 'all' || e.user === userFilter;
-    return matchSearch && matchType && matchBranch && matchUser;
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const requestKey = JSON.stringify({
+    page,
+    limit: pagination.limit,
+    repositoryId: selectedRepositoryId || undefined,
+    type: typeFilter,
+    branch: branchFilter,
+    actor: userFilter,
+    search: search.trim() || undefined,
+    refreshKey,
   });
+  const loading = loadedKey !== requestKey;
 
   useEffect(() => {
+    let active = true;
+
+    getEventFilters({ repositoryId: selectedRepositoryId || undefined })
+      .then((response) => {
+        if (active) {
+          setBranches(["all", ...response.branches]);
+          setUsers(["all", ...response.users]);
+          const availableTypes = [...new Set([
+            "push",
+            "pull_request",
+            "issue",
+            ...response.eventTypes.map((type) => type === "issues" ? "issue" : type),
+          ])];
+          setEventTypeOptions([
+            defaultEventTypes[0],
+            ...availableTypes.map((value) => ({
+              value,
+              label: getEventTypeLabel(value),
+            })),
+          ]);
+          setBranchFilter("all");
+          setTypeFilter("all");
+          setUserFilter("all");
+          setPage(1);
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          toast.error(requestError.response?.data?.message || "Unable to load event filters");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedRepositoryId]);
+
+  useEffect(() => {
+    let active = true;
+    const params = JSON.parse(requestKey);
+    delete params.refreshKey;
+    getEvents(params)
+      .then((response) => {
+        if (!active) return;
+        setEvents(response.events);
+        setError("");
+        setLoadedKey(requestKey);
+        setPagination({
+          total: response.total,
+          totalPages: response.totalPages,
+          limit: response.limit,
+        });
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(requestError.response?.data?.message || "Unable to load events");
+          setLoadedKey(requestKey);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [requestKey, branchFilter, userFilter]);
+
+  useEffect(() => {
+    if (!containerRef.current) return undefined;
+    const rows = gsap.utils.toArray(".events-row", containerRef.current);
+    if (!rows.length) return undefined;
+
     const ctx = gsap.context(() => {
-      gsap.from('.events-row', { opacity: 0, y: 15, duration: 0.4, stagger: 0.05, ease: 'power2.out' });
+      gsap.fromTo(
+        rows,
+        { opacity: 0, y: 15 },
+        { opacity: 1, y: 0, duration: 0.4, stagger: 0.04, ease: "power2.out", clearProps: "transform,opacity" }
+      );
     }, containerRef);
     return () => ctx.revert();
-  }, [filtered.length]);
+  }, [events]);
+
+  const updateFilter = (setter, value) => {
+    setter(value);
+    setPage(1);
+  };
+
+  const handleSearch = (value) => {
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set("search", value);
+    else next.delete("search");
+    setSearchParams(next, { replace: true });
+  };
+
+  const openEvent = async (event) => {
+    const requestId = detailRequestRef.current + 1;
+    detailRequestRef.current = requestId;
+    setDetailsLoading(true);
+    setSelectedEvent(event);
+    try {
+      const response = await getEvent(event.id);
+      if (requestId === detailRequestRef.current) {
+        setSelectedEvent(response.event);
+      }
+    } catch (requestError) {
+      if (requestId === detailRequestRef.current) {
+        toast.error(requestError.response?.data?.message || "Unable to load event details");
+        setSelectedEvent(null);
+      }
+    } finally {
+      if (requestId === detailRequestRef.current) {
+        setDetailsLoading(false);
+      }
+    }
+  };
 
   return (
     <div ref={containerRef} className="events-page">
       <div className="events-header">
         <h1 className="events-title">Events</h1>
-        <p className="events-subtitle">Monitor all webhook events across your repositories</p>
+        <p className="events-subtitle">
+          {pagination.total} stored webhook {pagination.total === 1 ? "event" : "events"}
+        </p>
       </div>
 
-      {/* Filters */}
       <div className="events-filters glass">
         <div className="events-search">
           <Search size={16} />
           <input
-            type="text"
+            type="search"
             placeholder="Search events..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(event) => handleSearch(event.target.value)}
+            aria-label="Search events"
           />
           {search && (
-            <button className="events-search-clear" onClick={() => setSearch('')}>
+            <button className="events-search-clear" onClick={() => handleSearch("")} aria-label="Clear search">
               <X size={14} />
             </button>
           )}
         </div>
 
         <div className="events-filter-group">
-          {eventTypes.map((t) => (
+          {eventTypeOptions.map((type) => (
             <button
-              key={t.value}
-              className={`events-filter-btn ${typeFilter === t.value ? 'events-filter-btn--active' : ''}`}
-              onClick={() => setTypeFilter(t.value)}
+              key={type.value}
+              className={`events-filter-btn ${typeFilter === type.value ? "events-filter-btn--active" : ""}`}
+              onClick={() => updateFilter(setTypeFilter, type.value)}
             >
-              {t.label}
+              {type.label}
             </button>
           ))}
         </div>
 
         <div className="events-selects">
-          <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
-            {branches.map((b) => (
-              <option key={b} value={b}>{b === 'all' ? 'All Branches' : b}</option>
+          <select value={branchFilter} onChange={(event) => updateFilter(setBranchFilter, event.target.value)}>
+            {branches.map((branch) => (
+              <option key={branch} value={branch}>{branch === "all" ? "All Branches" : branch}</option>
             ))}
           </select>
-          <select value={userFilter} onChange={(e) => setUserFilter(e.target.value)}>
-            {users.map((u) => (
-              <option key={u} value={u}>{u === 'all' ? 'All Users' : u}</option>
+          <select value={userFilter} onChange={(event) => updateFilter(setUserFilter, event.target.value)}>
+            {users.map((user) => (
+              <option key={user} value={user}>{user === "all" ? "All Users" : user}</option>
             ))}
           </select>
         </div>
       </div>
 
-      {/* Events Table */}
       <div className="events-table glass">
         <div className="events-table-header">
           <span>Event</span>
@@ -114,43 +244,73 @@ function Events() {
           <span>Time</span>
           <span>Status</span>
         </div>
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="events-empty">Loading events…</div>
+        ) : error ? (
+          <div className="events-empty events-error" role="alert">
+            <p>{error}</p>
+            <button type="button" onClick={() => setRefreshKey((current) => current + 1)}>Retry</button>
+          </div>
+        ) : events.length === 0 ? (
           <div className="events-empty">
             <p>No events match your filters.</p>
+            <span>Connect a repository and enable webhook events to begin collecting activity.</span>
           </div>
         ) : (
-          filtered.map((event) => {
-            const Icon = typeIcons[event.type];
+          events.map((event) => {
+            const Icon = typeIcons[event.type] || Activity;
             return (
-              <div
+              <button
+                type="button"
                 key={event.id}
                 className="events-row"
-                onClick={() => setSelectedEvent(event)}
+                onClick={() => openEvent(event)}
               >
                 <span className="events-row-event">
-                  <span className={`events-row-icon events-row-icon--${event.type === 'push' ? 'blue' : event.type === 'pull_request' ? 'purple' : 'warning'}`}>
+                  <span className={`events-row-icon events-row-icon--${event.type === "push" ? "blue" : event.type === "pull_request" ? "purple" : "warning"}`}>
                     <Icon size={14} />
                   </span>
-                  {event.type === 'pull_request' ? 'Pull Request' : event.type === 'push' ? 'Push' : 'Issue'}
+                  {getEventTypeLabel(event.type)}
                 </span>
                 <span className="events-row-user">
-                  <span className="events-row-avatar">{event.user[0].toUpperCase()}</span>
+                  <span className="events-row-avatar">{event.avatar}</span>
                   {event.user}
                 </span>
                 <span className="events-row-repo">{event.repository}</span>
                 <span className="events-row-branch">{event.branch}</span>
                 <span className="events-row-time">{event.timeAgo}</span>
-                <span className={`events-row-status events-row-status--${statusStyles[event.status]}`}>
-                  {event.status}
+                <span className={`events-row-status events-row-status--${statusStyles[event.status] || "warning"}`}>
+                  {event.status || "received"}
                 </span>
-              </div>
+              </button>
             );
           })
         )}
       </div>
 
+      <div className="events-pagination">
+        <span>Page {page} of {Math.max(pagination.totalPages, 1)}</span>
+        <div>
+          <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>
+            <ChevronLeft size={16} /> Previous
+          </button>
+          <button
+            type="button"
+            disabled={page >= pagination.totalPages || loading}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Next <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
+
       {selectedEvent && (
-        <EventDetails event={selectedEvent} onClose={() => setSelectedEvent(null)} />
+        <>
+          {detailsLoading && <div className="events-details-loading">Loading event details…</div>}
+          {!detailsLoading && (
+            <EventDetails event={selectedEvent} onClose={() => setSelectedEvent(null)} />
+          )}
+        </>
       )}
     </div>
   );

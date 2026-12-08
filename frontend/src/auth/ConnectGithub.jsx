@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { gsap } from "gsap";
 import {
   GitBranch,
@@ -12,12 +12,30 @@ import {
 
 import "./Auth.css";
 import { FaGithub } from "react-icons/fa";
+import { API_BASE_URL } from "../api/api";
+import { toast } from "sonner";
 
 function ConnectGithub() {
   const pageRef = useRef(null);
   const cardRef = useRef(null);
 
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const oauthError = searchParams.get("error");
+  const isReconnect = searchParams.get("reconnect") === "1";
+
+  useEffect(() => {
+    if (!oauthError) return;
+
+    const messages = {
+      oauth_failed: "GitHub connection failed. Please try again.",
+      session_expired: "Your connection session expired. Please try again.",
+      invalid_state: "GitHub could not verify the connection request. Please try again.",
+      github_already_connected: "That GitHub account is already linked to another Monitor account.",
+    };
+    toast.error(messages[oauthError] || "GitHub connection failed. Please try again.");
+    setSearchParams({}, { replace: true });
+  }, [oauthError, setSearchParams]);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -97,7 +115,7 @@ const handleConnectGithub = async () => {
     }
 
     const response = await fetch(
-      "http://localhost:5000/api/auth/github/start",
+      `${API_BASE_URL}/auth/github/start`,
       {
         method: "GET",
         credentials: "include",
@@ -176,11 +194,12 @@ const handleConnectGithub = async () => {
                 <FaGithub size={15}/>
               </div>
 
-              <h1>Connect your GitHub</h1>
+              <h1>{isReconnect ? "Reconnect your GitHub" : "Connect your GitHub"}</h1>
 
               <p>
-                Connect your GitHub account to start
-                monitoring your repositories and activity.
+                {isReconnect
+                  ? "Authorize GitHub again to refresh repository access for your connected account."
+                  : "Connect your GitHub account to start monitoring your repositories and activity."}
               </p>
 
               {/* CONNECT BUTTON */}
@@ -194,7 +213,7 @@ const handleConnectGithub = async () => {
                  <FaGithub size={19}/>
 
                 <span>
-                  Connect with GitHub
+                  {isReconnect ? "Reconnect with GitHub" : "Connect with GitHub"}
                 </span>
 
                 <ArrowRight size={17} />

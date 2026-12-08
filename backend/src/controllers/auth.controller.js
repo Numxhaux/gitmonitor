@@ -205,18 +205,14 @@ const githubAuth = (req, res) => {
       userId: req.user.user_id.toString(),
     });
 
-    res.cookie("github_oauth", oauthData, {
+    const cookieOptions = {
       httpOnly: true,
-      secure: false,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 10 * 60 * 1000,
       path: "/",
-    });
-
-    console.log("\n========== OAUTH START ==========");
-    console.log("User ID:", req.user.user_id);
-    console.log("Generated State:", state);
-    console.log("=================================");
+    };
+    res.cookie("github_oauth", oauthData, cookieOptions);
 
     const githubUrl =
       "https://github.com/login/oauth/authorize" +
@@ -251,12 +247,6 @@ const githubCallback = async (req, res) => {
 
     const oauthCookie = req.cookies.github_oauth;
 
-    console.log("\n========== OAUTH CALLBACK ==========");
-    console.log("Returned State:", state);
-    console.log("OAuth Cookie:", oauthCookie);
-    console.log("All Cookies:", req.cookies);
-    console.log("====================================");
-
     if (!code || !state) {
       return res.redirect(
         `${process.env.FRONTEND_URL}/connect-github?error=oauth_failed`
@@ -271,9 +261,6 @@ const githubCallback = async (req, res) => {
 
     const { state: savedState, userId } =
       JSON.parse(oauthCookie);
-
-    console.log("Saved State:", savedState);
-    console.log("User ID:", userId);
 
     if (!savedState || state !== savedState) {
       return res.redirect(
@@ -305,7 +292,12 @@ const githubCallback = async (req, res) => {
       existingGithubUser &&
       existingGithubUser._id.toString() !== userId
     ) {
-      res.clearCookie("github_oauth");
+      res.clearCookie("github_oauth", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+      });
 
       return res.redirect(
         `${process.env.FRONTEND_URL}/connect-github?error=github_already_connected`
@@ -321,19 +313,56 @@ const githubCallback = async (req, res) => {
       profileUrl: githubUser.html_url,
     });
 
-    res.clearCookie("github_oauth");
+    res.clearCookie("github_oauth", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    });
 
     return res.redirect(
       `${process.env.FRONTEND_URL}/dashboard`
     );
   } catch (error) {
-    console.error("GitHub OAuth Error:", error);
+    console.error("GitHub OAuth Error:", error.response?.data || error.message);
 
-    res.clearCookie("github_oauth");
+    res.clearCookie("github_oauth", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    });
 
     return res.redirect(
       `${process.env.FRONTEND_URL}/connect-github?error=oauth_failed`
     );
+  }
+};
+
+const getCurrentUser = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.user_id)
+      .select("username email githubId githubUsername avatarUrl profileUrl")
+      .lean();
+
+    if (!user) {
+      return res.status(404).json({ message: "Account not found" });
+    }
+
+    return res.status(200).json({
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        githubId: user.githubId || null,
+        githubUsername: user.githubUsername || null,
+        avatarUrl: user.avatarUrl || null,
+        profileUrl: user.profileUrl || null,
+      },
+    });
+  } catch (error) {
+    console.error("Current user lookup failed:", error);
+    return res.status(500).json({ message: "Unable to load account" });
   }
 };
 
@@ -342,4 +371,5 @@ module.exports = {
   login,
   githubAuth,
   githubCallback,
+  getCurrentUser,
 };

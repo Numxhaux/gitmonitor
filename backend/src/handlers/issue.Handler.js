@@ -1,76 +1,55 @@
-const Repository = require("../models/Repository.model");
-const User = require("../models/User.model");
 const Event = require("../models/Events.models");
+const {
+    findMonitoredRepository,
+    upsertGitHubActor,
+} = require("../services/webhookIdentity.service");
+const { enqueueRepositoryRagIndex } = require("../services/rag-queue.service");
 
 const issuesHandler = async (payload, deliveryId) => {
     console.log("Reached Issues Handler");
 
-    // Repository
     const repoData = payload.repository;
+    const repo = await findMonitoredRepository(repoData);
 
-    const repo = await Repository.findOneAndUpdate(
-        {
-            githubId: repoData.id,
-        },
-        {
-            githubId: repoData.id,
-            name: repoData.name,
-            fullName: repoData.full_name,
+    if (!repo) {
+        console.warn(`Ignoring issue for unmonitored repository: ${repoData.full_name || repoData.id}`);
+        return null;
+    }
 
-            owner: {
-                githubId: repoData.owner.id,
-                username: repoData.owner.login,
-            },
-
-            defaultBranch: repoData.default_branch,
-            private: repoData.private,
-            visibility: repoData.visibility,
-            language: repoData.language,
-
-            url: repoData.url,
-            htmlUrl: repoData.html_url,
-        },
-        {
-            new: true,
-            upsert: true,
-        }
-    );
-
-    // User
-    const userData = payload.sender;
-
-    const user = await User.findOneAndUpdate(
-        {
-            githubId: userData.id,
-        },
-        {
-            githubId: userData.id,
-            username: userData.login,
-            avatarUrl: userData.avatar_url,
-            profileUrl: userData.html_url,
-        },
-        {
-            new: true,
-            upsert: true,
-        }
-    );
+    const actor = await upsertGitHubActor(payload.sender);
+    const bodySnippet =
+        typeof payload.issue?.body === "string" && payload.issue.body.trim()
+            ? payload.issue.body.trim().slice(0, 1000)
+            : undefined;
 
     // Event
-    const event = await Event.create({
-        deliveryId,
-
-        eventType: "issues",
-
-        repositoryId: repo._id,
-
-        actorId: user._id,
-
-        status: "processed",
-
-        processedAt: new Date(),
-    });
+    const event = await Event.findOneAndUpdate(
+        { deliveryId },
+        {
+            $setOnInsert: {
+                eventType: "issues",
+                repositoryId: repo._id,
+                actorId: actor?._id,
+                action: payload.action,
+                number: payload.issue?.number,
+                title: payload.issue?.title,
+                ...(bodySnippet ? { bodySnippet } : {}),
+                state: payload.issue?.state,
+                url: payload.issue?.html_url,
+                occurredAt: payload.issue?.updated_at || payload.issue?.created_at,
+                status: "processed",
+                processedAt: new Date(),
+            },
+        },
+        {
+            new: true,
+            upsert: true,
+            setDefaultsOnInsert: true,
+        }
+    );
 
     console.log("Issue event saved:", event._id);
+    enqueueRepositoryRagIndex(repo._id);
 
     return event;
 };

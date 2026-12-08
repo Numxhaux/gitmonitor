@@ -6,7 +6,9 @@
   "dev": "nodemon src/server.js",
   
     
-  "start": "node src/app.js",
+  "start": "node src/server.js",
+
+  "test": "node --test",
   
     
   "webhost": "ngrok http 5000"

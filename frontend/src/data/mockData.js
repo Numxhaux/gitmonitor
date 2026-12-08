@@ -398,29 +398,9 @@ export const events = [
 ];
 
 export const suggestedQuestions = [
-  'What happened today?',
-  'What were the latest changes?',
-  'Who contributed recently?',
-  'What changed in authentication?',
-  'Summarize this week\'s activity.',
+  'Summarize webhook activity over the last 30 days.',
+  'When do commits usually happen?',
+  'Who is the top contributor in this repository?',
+  'Explain how authentication works in this project.',
+  'What is a GitHub webhook and how do I test it locally?',
 ];
-
-export const aiResponses = {
-  'What happened today?': [
-    'Here\'s a summary of today\'s activity across your repositories:\n\n• 3 push events to main and develop branches\n• 2 pull requests opened, including an OAuth2 authentication flow\n• 1 new issue reported about rate limiting under load\n• 1 pull request merged refactoring the event processing pipeline\n\nOverall, it\'s been an active day with 8 events across 4 repositories.',
-  ],
-  'What were the latest changes?': [
-    'The most recent change was 2 minutes ago — ragul023 pushed 3 commits to the main branch of github-monitor:\n\n1. "feat: add real-time event listener for webhook payloads"\n2. "fix: handle edge case in payload signature verification"\n3. "refactor: extract event parser into separate module"\n\n6 files were changed in total, with 7 additions and 5 modifications.',
-  ],
-  'Who contributed recently?': [
-    'Recent contributors across your repositories:\n\n• ragul023 — 4 events (pushes, pull requests)\n• sarah-dev — 2 events (OAuth2 flow, chat UI work)\n• mike-codes — 2 events (issue report, pull request)\n• alex-build — 1 event (design token update)\n• jen-tests — 1 event (issue closure)\n\nragul023 has been the most active contributor today.',
-  ],
-  'What changed in authentication?': [
-    'Authentication-related changes in the auth-service repository:\n\n• sarah-dev opened a pull request implementing the OAuth2 authorization code flow\n• 2 commits were pushed to the feature/auth-flow branch\n• 5 files changed including new OAuth2 modules and integration tests\n• The PR is currently open and awaiting review\n\nNo authentication changes have been merged yet today.',
-  ],
-  'Summarize this week\'s activity.': [
-    'This week\'s activity summary:\n\n📊 Total Events: 794\n📤 Pushes: 412\n🔀 Pull Requests: 198\n❗ Issues: 184\n\nPeak activity was on Thursday with 91 events. The github-monitor repository was the most active with 342 events. 3 pull requests were merged this week, and 5 new issues were opened. Overall activity is trending slightly higher than last week.',
-  ],
-};
-
-export const defaultAiResponse = 'I can help you understand your repository activity. Try asking about recent events, contributors, or specific changes. I have access to push events, pull requests, issues, and commit history across all your monitored repositories.';

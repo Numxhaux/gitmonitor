@@ -1,0 +1,124 @@
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 860px;
+}
+
+.settings-header h1 {
+  color: var(--text-primary);
+  font-size: 24px;
+}
+
+.settings-header p {
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.settings-card {
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+}
+
+.settings-card-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  color: var(--accent);
+}
+
+.settings-card-heading h2 {
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+.settings-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.settings-details dt,
+.settings-github span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.settings-details dd {
+  margin-top: var(--space-1);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.settings-github {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.settings-github img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.settings-github div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-github-action {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.settings-github strong {
+  color: var(--text-primary);
+}
+
+.settings-github--empty {
+  align-items: flex-start;
+  flex-direction: column;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.settings-github button,
+.settings-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+}
+
+.settings-session-note {
+  margin-bottom: var(--space-3);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.settings-logout {
+  color: var(--error);
+}
+
+@media (max-width: 600px) {
+  .settings-details {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-github {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .settings-github-action {
+    margin-left: 52px;
+  }
+}

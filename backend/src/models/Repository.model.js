@@ -9,11 +9,12 @@ const repoSchema = new mongoose.Schema(
             index: true
         },
 
+        // Monitor user who explicitly connected this repository.
         userId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true,
-            index: true
+            index: true,
         },
 
         name: {
@@ -42,7 +43,74 @@ const repoSchema = new mongoose.Schema(
 
         url: String,
 
-        htmlUrl: String
+        htmlUrl: String,
+
+        description: String,
+
+        stargazersCount: Number,
+
+        forksCount: Number,
+
+        webhookId: Number,
+
+        webhookEvents: {
+            type: [String],
+            default: [],
+        },
+
+        webhookActive: {
+            type: Boolean,
+            default: false,
+        },
+
+        monitoringEnabled: {
+            type: Boolean,
+            default: true,
+        },
+
+        branchSyncStatus: {
+            type: String,
+            enum: ["never", "syncing", "completed", "failed"],
+            default: "never",
+        },
+
+        branchSyncStartedAt: Date,
+
+        branchSyncCompletedAt: Date,
+
+        branchSyncError: String,
+
+        branchSyncBranchCount: {
+            type: Number,
+            default: 0,
+        },
+
+        branchSyncBranchesProcessed: {
+            type: Number,
+            default: 0,
+        },
+
+        branchSyncCommitCount: {
+            type: Number,
+            default: 0,
+        },
+
+        ragIndexedAt: Date,
+
+        ragTreeSha: String,
+
+        ragChunkCount: {
+            type: Number,
+            default: 0,
+        },
+
+        ragSyncStatus: {
+            type: String,
+            enum: ["never", "queued", "indexing", "completed", "failed"],
+            default: "never",
+        },
+
+        ragSyncError: String,
     },
     {
         timestamps: true,

@@ -1,4 +1,4 @@
-import { GitBranch as Github, Star, GitFork, Activity } from 'lucide-react';
+import { GitBranch as Github, Star, GitFork, Activity, Pause, Trash2, Play, RefreshCw } from 'lucide-react';
 import './RepositoryCard.css';
 
 const languageColors = {
@@ -9,26 +9,38 @@ const languageColors = {
   MDX: '#fcb32c',
 };
 
-function RepositoryCard({ repo, onClick }) {
+function RepositoryCard({ repo, onViewEvents }) {
+  const active = repo.monitoringEnabled && repo.webhookActive;
+  const hasWebhook = repo.webhookConfigured;
+  const needsWebhookUpdate = active && !repo.webhookEvents?.includes('*');
+  const lastActivity = repo.lastActivity
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(repo.lastActivity))
+    : 'No activity yet';
+
   return (
-    <div className="repo-card" onClick={onClick}>
+    <article className="repo-card">
       <div className="repo-card-header">
         <div className="repo-card-icon">
           <Github size={18} />
         </div>
-        <span className={`repo-card-visibility repo-card-visibility--${repo.visibility}`}>
-          {repo.visibility}
-        </span>
+        <div className="repo-card-badges">
+          <span className={`repo-card-visibility repo-card-visibility--${repo.visibility}`}>
+            {repo.visibility}
+          </span>
+          <span className={`repo-card-monitoring ${active ? 'repo-card-monitoring--active' : ''}`}>
+            {active ? 'Monitoring' : 'Paused'}
+          </span>
+        </div>
       </div>
       <h3 className="repo-card-name">{repo.name}</h3>
       <p className="repo-card-owner">{repo.owner}</p>
-      <p className="repo-card-desc">{repo.description}</p>
+      <p className="repo-card-desc">{repo.description || 'No description provided.'}</p>
       <div className="repo-card-meta">
         <span className="repo-card-lang">
           <span className="repo-card-lang-dot" style={{ background: languageColors[repo.language] || '#ccc' }} />
-          {repo.language}
+          {repo.language || 'No language'}
         </span>
-        <span className="repo-card-branch">{repo.defaultBranch}</span>
+        <span className="repo-card-branch">{repo.defaultBranch || 'No default branch'}</span>
       </div>
       <div className="repo-card-footer">
         <div className="repo-card-stats">
@@ -38,16 +50,68 @@ function RepositoryCard({ repo, onClick }) {
           </span>
           <span className="repo-card-stat">
             <Star size={13} />
-            24
+            {repo.stargazersCount}
           </span>
           <span className="repo-card-stat">
             <GitFork size={13} />
-            8
+            {repo.forksCount}
           </span>
         </div>
-        <span className="repo-card-activity">{repo.lastActivity}</span>
+        <span className="repo-card-activity">{lastActivity}</span>
       </div>
-    </div>
+      <button type="button" className="repo-card-view" onClick={onViewEvents}>
+        <Activity size={14} /> View activity
+      </button>
+      <button
+        type="button"
+        className="repo-card-toggle"
+        onClick={(event) => {
+          event.stopPropagation();
+          repo.onWebhookAction?.();
+        }}
+        aria-label={`${active ? 'Pause monitoring for' : 'Resume monitoring for'} ${repo.fullName}`}
+      >
+        {active ? <Pause size={14} /> : <Play size={14} />}
+        {active ? 'Pause monitoring' : 'Resume monitoring'}
+      </button>
+      {hasWebhook && (
+        <button
+          type="button"
+          className="repo-card-delete-webhook"
+          onClick={(event) => {
+            event.stopPropagation();
+            repo.onDeleteWebhook?.();
+          }}
+        >
+          <Trash2 size={14} /> Delete webhook
+        </button>
+      )}
+      {repo.onDeleteRepository && (
+        <button
+          type="button"
+          className="repo-card-delete-webhook"
+          onClick={(event) => {
+            event.stopPropagation();
+            repo.onDeleteRepository();
+          }}
+          aria-label={`Delete repository ${repo.fullName}`}
+        >
+          <Trash2 size={14} /> Delete repo
+        </button>
+      )}
+      {needsWebhookUpdate && (
+        <button
+          type="button"
+          className="repo-card-update-webhook"
+          onClick={(event) => {
+            event.stopPropagation();
+            repo.onConfigureWebhook?.();
+          }}
+        >
+          <RefreshCw size={14} /> Enable all events
+        </button>
+      )}
+    </article>
   );
 }
 

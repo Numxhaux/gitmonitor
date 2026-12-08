@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route } from "react-router-dom";
 import { Toaster } from "sonner";
 
 import LandingPage from "./Pages/LandingPage/LandingPage";
@@ -8,6 +8,12 @@ import Register from "./auth/Register";
 import ConnectGithub from "./auth/ConnectGithub";
 
 import "./App.css";
+
+function RequireAuth({ children }) {
+  return localStorage.getItem("token")
+    ? children
+    : <Navigate to="/login" replace />;
+}
 
 function App() {
   return (
@@ -29,9 +35,15 @@ function App() {
 
         <Route path="/register" element={<Register />} />
 
-        <Route path="/connect-github" element={<ConnectGithub/>}/>
+        <Route
+          path="/connect-github"
+          element={<RequireAuth><ConnectGithub /></RequireAuth>}
+        />
 
-        <Route path="/*" element={<AppLayout />} />
+        <Route
+          path="/*"
+          element={<RequireAuth><AppLayout /></RequireAuth>}
+        />
       </Routes>
     </>
   );
