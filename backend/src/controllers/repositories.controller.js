@@ -17,6 +17,7 @@ const {
 } = require("../services/github.service");
 const { syncRepositoryBranches } = require("../services/branchAnalytics.service");
 const { enqueueRepositoryRagIndex } = require("../services/rag-queue.service");
+const pgvector = require("../services/pgvector.service");
 
 const allWebhookEvents = ["*"];
 const branchSyncJobs = new Set();
@@ -474,6 +475,9 @@ const deleteRepository = async (req, res) => {
       Branch.deleteMany({ repositoryId: repository._id }),
       BranchCommit.deleteMany({ repositoryId: repository._id }),
       RagChunk.deleteMany({ repositoryId: repository._id }),
+      pgvector.isPgVectorEnabled()
+        ? pgvector.deleteRagChunks({ repositoryId: repository._id })
+        : Promise.resolve(0),
       ChatSession.updateMany(
         { userId: req.user.user_id, repositoryId: repository._id },
         { $set: { repositoryId: null } }

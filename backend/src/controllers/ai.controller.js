@@ -7,7 +7,9 @@ const { classifyChatIntent } = require("../services/chat-intent.service");
 const {
   indexRepositoryForRag,
   retrieveRagContext,
+  generateEmbeddings,
 } = require("../services/rag.service");
+const pgvector = require("../services/pgvector.service");
 const {
   analyzeRepositoryActivity,
   chatGeneralAssistant,
@@ -196,7 +198,7 @@ const indexRepositoryRag = async (req, res) => {
       _id: repositoryId,
       userId: req.user.user_id,
     })
-      .select("_id branchSyncStatus owner name defaultBranch private ragTreeSha ragIndexedAt ragChunkCount")
+      .select("_id branchSyncStatus owner name defaultBranch private ragTreeSha ragIndexedAt ragChunkCount ragIndexVersion")
       .lean();
 
     if (!repository) {
@@ -352,7 +354,7 @@ const executeChatRequest = async ({ req, onStatus, onDelta }) => {
     _id: repositoryId,
     userId: req.user.user_id,
   })
-    .select("_id branchSyncStatus owner name fullName defaultBranch private htmlUrl ragTreeSha ragIndexedAt ragChunkCount")
+    .select("_id branchSyncStatus owner name fullName defaultBranch private htmlUrl ragTreeSha ragIndexedAt ragChunkCount ragIndexVersion")
     .lean();
 
   if (!repository) {
@@ -372,6 +374,7 @@ const executeChatRequest = async ({ req, onStatus, onDelta }) => {
       const agentic = await runAgenticToolChat({
         repository,
         accessToken: user?.githubAccessToken,
+        userId: req.user.user_id,
         question,
         history,
         onStatus,
@@ -381,6 +384,7 @@ const executeChatRequest = async ({ req, onStatus, onDelta }) => {
       result = await runUnifiedAiChat({
         repository,
         accessToken: user?.githubAccessToken,
+        userId: req.user.user_id,
         question,
         history,
         onStatus,
@@ -396,6 +400,7 @@ const executeChatRequest = async ({ req, onStatus, onDelta }) => {
       accessToken: user?.githubAccessToken,
       question,
       history,
+      userId: req.user.user_id,
     });
     const retrievalMs = Date.now() - t0;
 
@@ -404,6 +409,7 @@ const executeChatRequest = async ({ req, onStatus, onDelta }) => {
       question,
       branchSyncStatus: repository.branchSyncStatus,
       ragChunks: ragResult.chunks,
+      userMemories: ragResult.userMemories,
       history,
     });
     result = {
@@ -478,7 +484,7 @@ const chatStream = async (req, res) => {
       : error.repositoryProvider === "github"
         ? "GitHub could not read repository files. Check connection and retry."
         : error.aiProvider === "nvidia"
-          ? "NVIDIA AI request failed; check API configuration."
+          ? "Unable to generate a response right now. Please try again in a moment."
           : "Unable to complete AI request.";
     writeSseEvent("error", { message, statusCode: error.statusCode || 500 });
     return res.end();
@@ -632,6 +638,33 @@ const submitMessageFeedback = async (req, res) => {
         { userId: req.user.user_id, sessionId, messageId },
         { $set: { feedback } }
       );
+    }
+
+    if (feedback === "up" && pgvector.isPgVectorEnabled() && Array.isArray(updated.messages)) {
+      const idx = updated.messages.findIndex((msg) => String(msg._id) === String(messageId));
+      const assistantMsg = idx >= 0 ? updated.messages[idx] : null;
+      const userMsg = idx > 0 && updated.messages[idx - 1]?.role === "user" ? updated.messages[idx - 1] : null;
+      if (assistantMsg?.content) {
+        const memoryContent = userMsg?.content
+          ? `Q: ${userMsg.content.slice(0, 280)}\nA: ${assistantMsg.content.slice(0, 520)}`
+          : assistantMsg.content.slice(0, 600);
+        void (async () => {
+          try {
+            const embeddings = await generateEmbeddings([memoryContent], "passage");
+            await pgvector.upsertUserMemory({
+              id: `mem:msg:${String(messageId)}`,
+              userId: req.user.user_id,
+              repositoryId: updated.repositoryId ? String(updated.repositoryId) : null,
+              memoryType: "feedback_up",
+              content: memoryContent,
+              embedding: embeddings ? embeddings[0] : null,
+              metadata: { sessionId: String(sessionId), messageId: String(messageId) },
+            });
+          } catch (memErr) {
+            console.warn("User memory save skipped:", memErr.message);
+          }
+        })();
+      }
     }
 
     return res.status(200).json({ messageId, feedback });

@@ -11,14 +11,19 @@ const {
 } = require("./github.service");
 const {
   isEligibleFile,
+  isReadmeFile,
+  isMarkdownDocFile,
   redactFileContent,
   getQueryTokens,
 } = require("./repository-context.service");
+const pgvector = require("./pgvector.service");
 
 const CHUNK_SIZE = 1200;
 const CHUNK_OVERLAP = 200;
 const MAX_INDEXED_FILES = 120;
 const MAX_CHUNKS_PER_FILE = 16;
+const MAX_DOC_CHUNKS_PER_FILE = 200;
+const CURRENT_RAG_INDEX_VERSION = 2;
 const CANDIDATE_K = 24;
 const TOP_K_CHUNKS = 8;
 const MAX_RAG_CONTEXT_TOKENS = 4200;
@@ -335,29 +340,36 @@ const rewriteSearchQuery = async ({ question, history = [] }) => {
 };
 
 /**
- * Prioritize repository files for indexing: READMEs, manifests, docs, tests, then source files.
+ * Prioritize repository files for indexing: always include all READMEs and Markdown docs,
+ * followed by manifests, tests, and source files up to MAX_INDEXED_FILES.
  */
 const selectFilesForIndexing = (entries) => {
   const eligible = (entries || []).filter(isEligibleFile);
   const rankEntry = (entry) => {
     const lower = entry.path.toLowerCase();
-    const base = lower.split("/").pop();
-    if (/^readme(?:\.[^/]*)?$/.test(base)) return 0;
+    if (isReadmeFile(lower)) return 0;
     if (/(^|\/)(package\.json|pyproject\.toml|cargo\.toml|go\.mod)$/i.test(lower)) return 1;
-    if (/\.(md|mdx|rst|txt)$/i.test(lower)) return 2;
+    if (isMarkdownDocFile(lower) || /\.txt$/i.test(lower)) return 2;
     if (/(^|\/)(__tests__|tests?|spec)(\/|$)|\.(test|spec)\.[^.]+$/i.test(lower)) return 3;
     return 4;
   };
 
-  return [...eligible]
-    .sort((left, right) => {
-      const rankDiff = rankEntry(left) - rankEntry(right);
-      if (rankDiff !== 0) return rankDiff;
-      const depthDiff = left.path.split("/").length - right.path.split("/").length;
-      if (depthDiff !== 0) return depthDiff;
-      return left.path.localeCompare(right.path);
-    })
+  const sorted = [...eligible].sort((left, right) => {
+    const rankDiff = rankEntry(left) - rankEntry(right);
+    if (rankDiff !== 0) return rankDiff;
+    const depthDiff = left.path.split("/").length - right.path.split("/").length;
+    if (depthDiff !== 0) return depthDiff;
+    return left.path.localeCompare(right.path);
+  });
+
+  const alwaysDocs = sorted.filter(
+    (entry) => isReadmeFile(entry.path) || isMarkdownDocFile(entry.path)
+  );
+  const remaining = sorted
+    .filter((entry) => !isReadmeFile(entry.path) && !isMarkdownDocFile(entry.path))
     .slice(0, MAX_INDEXED_FILES);
+
+  return [...alwaysDocs, ...remaining];
 };
 
 /**
@@ -459,6 +471,22 @@ const buildActivityRagChunks = async (repositoryId) => {
   return chunks;
 };
 
+const countRepositoryRagChunks = async (repositoryId) => {
+  if (pgvector.isPgVectorEnabled()) {
+    return pgvector.countRagChunks(repositoryId);
+  }
+  return RagChunk.countDocuments({ repositoryId });
+};
+
+const deleteRepositoryRagChunks = async (repositoryId) => {
+  await Promise.all([
+    RagChunk.deleteMany({ repositoryId }),
+    pgvector.isPgVectorEnabled()
+      ? pgvector.deleteRagChunks({ repositoryId })
+      : Promise.resolve(0),
+  ]);
+};
+
 /**
  * Refresh only dynamic MongoDB activity chunks (events, commits, branches).
  */
@@ -475,6 +503,20 @@ const refreshActivityChunks = async (repositoryId, withEmbeddings = false) => {
     for (let i = 0; i < activityChunks.length; i += 1) {
       activityChunks[i].embedding = embeddings[i];
     }
+  }
+
+  if (pgvector.isPgVectorEnabled()) {
+    await pgvector.deleteRagChunks({
+      repositoryId,
+      sourceTypes: ["event", "commit", "branch"],
+    });
+    if (activityChunks.length > 0) {
+      await pgvector.upsertRagChunks({
+        repositoryId,
+        chunks: activityChunks,
+      });
+    }
+    return { activityChunkCount: activityChunks.length, usedEmbeddings: Boolean(embeddings) };
   }
 
   await RagChunk.deleteMany({
@@ -552,17 +594,31 @@ const indexRepositoryForRag = async ({
   const changedSet = new Set(Array.isArray(changedPaths) ? changedPaths : []);
   const removedSet = new Set(Array.isArray(removedPaths) ? removedPaths : []);
 
-  const existingFileChunks = forceFull
-    ? []
-    : await RagChunk.find({ repositoryId: repository._id, sourceType: "file" })
-        .select("path fileSha")
-        .lean();
-
+  const usePgVector = pgvector.isPgVectorEnabled();
   const existingShaByPath = new Map();
-  for (const chunk of existingFileChunks) {
-    if (!existingShaByPath.has(chunk.path)) {
-      existingShaByPath.set(chunk.path, chunk.fileSha || "");
+  let existingFileCount = 0;
+
+  if (usePgVector) {
+    if (!forceFull) {
+      const shaMap = await pgvector.getFileShasByRepo(repository._id);
+      for (const [filePath, sha] of shaMap.entries()) {
+        existingShaByPath.set(filePath, sha);
+      }
+      existingFileCount = shaMap.size;
     }
+  } else {
+    const existingFileChunks = forceFull
+      ? []
+      : await RagChunk.find({ repositoryId: repository._id, sourceType: "file" })
+          .select("path fileSha")
+          .lean();
+
+    for (const chunk of existingFileChunks) {
+      if (!existingShaByPath.has(chunk.path)) {
+        existingShaByPath.set(chunk.path, chunk.fileSha || "");
+      }
+    }
+    existingFileCount = existingFileChunks.length;
   }
 
   const filesToFetch = [];
@@ -611,6 +667,10 @@ const indexRepositoryForRag = async ({
         path: file.path,
         sourceType: "file",
         fileSha: file.sha,
+        maxChunks:
+          isReadmeFile(file.path) || isMarkdownDocFile(file.path)
+            ? MAX_DOC_CHUNKS_PER_FILE
+            : MAX_CHUNKS_PER_FILE,
       })
     );
   }
@@ -628,35 +688,65 @@ const indexRepositoryForRag = async ({
     }
   }
 
-  if (forceFull) {
-    await RagChunk.deleteMany({ repositoryId: repository._id });
-  } else {
-    if (pathsToDelete.size > 0) {
-      await RagChunk.deleteMany({
+  if (usePgVector) {
+    if (forceFull) {
+      await pgvector.deleteRagChunks({ repositoryId: repository._id });
+    } else {
+      if (pathsToDelete.size > 0) {
+        await pgvector.deleteRagChunks({
+          repositoryId: repository._id,
+          sourceType: "file",
+          paths: [...pathsToDelete],
+        });
+      }
+      await pgvector.deleteRagChunks({
         repositoryId: repository._id,
-        sourceType: "file",
-        path: { $in: [...pathsToDelete] },
+        sourceTypes: ["event", "commit", "branch"],
       });
     }
-    await RagChunk.deleteMany({
-      repositoryId: repository._id,
-      sourceType: { $in: ["event", "commit", "branch"] },
-    });
-  }
 
-  if (chunksToInsert.length > 0) {
-    await RagChunk.insertMany(
-      chunksToInsert.map((chunk) => ({
-        ...chunk,
+    if (chunksToInsert.length > 0) {
+      await pgvector.upsertRagChunks({
         repositoryId: repository._id,
-      }))
-    );
+        chunks: chunksToInsert,
+      });
+    }
+  } else {
+    if (forceFull) {
+      await RagChunk.deleteMany({ repositoryId: repository._id });
+    } else {
+      if (pathsToDelete.size > 0) {
+        await RagChunk.deleteMany({
+          repositoryId: repository._id,
+          sourceType: "file",
+          path: { $in: [...pathsToDelete] },
+        });
+      }
+      await RagChunk.deleteMany({
+        repositoryId: repository._id,
+        sourceType: { $in: ["event", "commit", "branch"] },
+      });
+    }
+
+    if (chunksToInsert.length > 0) {
+      await RagChunk.insertMany(
+        chunksToInsert.map((chunk) => ({
+          ...chunk,
+          repositoryId: repository._id,
+        }))
+      );
+    }
   }
 
-  const [totalChunks, fileChunkCount] = await Promise.all([
-    RagChunk.countDocuments({ repositoryId: repository._id }),
-    RagChunk.countDocuments({ repositoryId: repository._id, sourceType: "file" }),
-  ]);
+  const [totalChunks, fileChunkCount] = usePgVector
+    ? await Promise.all([
+        pgvector.countRagChunks(repository._id),
+        pgvector.countRagChunks(repository._id, "file"),
+      ])
+    : await Promise.all([
+        RagChunk.countDocuments({ repositoryId: repository._id }),
+        RagChunk.countDocuments({ repositoryId: repository._id, sourceType: "file" }),
+      ]);
   const indexedAt = new Date();
   await Repository.updateOne(
     { _id: repository._id },
@@ -665,6 +755,7 @@ const indexRepositoryForRag = async ({
         ragIndexedAt: indexedAt,
         ragTreeSha: treeSha,
         ragChunkCount: totalChunks,
+        ragIndexVersion: CURRENT_RAG_INDEX_VERSION,
         ragSyncStatus: "completed",
         ragSyncError: "",
       },
@@ -677,7 +768,7 @@ const indexRepositoryForRag = async ({
     fileChunkCount,
     activityChunkCount: activityChunks.length,
     updatedFilesCount: filesToFetch.length,
-    reusedFiles: filesToFetch.length === 0 && existingFileChunks.length > 0,
+    reusedFiles: filesToFetch.length === 0 && existingFileCount > 0,
     usedEmbeddings: Boolean(embeddings),
     ragTreeSha: treeSha,
     ragIndexedAt: indexedAt,
@@ -744,7 +835,11 @@ const rerankChunks = async ({ question, candidates, topK = TOP_K_CHUNKS }) => {
         queryLower
       );
     const asksCode =
-      /\b(code|file|function|route|endpoint|controller|model|service|middleware|component|setup|install|test|readme|package\.json|how\s+does)\b/i.test(
+      /\b(code|file|function|route|endpoint|controller|model|service|middleware|component|setup|install|test|readme|package\.json|how\s+does|how\s+.*works?|auth|authentication|login|oauth|architecture|overview|explain)\b/i.test(
+        queryLower
+      );
+    const asksDocs =
+      /\b(readme|docs?|documentation|setup|install|overview|architecture|auth|authentication|login|oauth|how\s+(?:does|do|is|are|to)|explain|what\s+is)\b/i.test(
         queryLower
       );
 
@@ -768,6 +863,10 @@ const rerankChunks = async ({ question, candidates, topK = TOP_K_CHUNKS }) => {
         // Source-type intent alignment boost.
         if (asksActivity && item.sourceType !== "file") boost += 0.15;
         if (asksCode && item.sourceType === "file") boost += 0.15;
+        if (asksDocs && item.sourceType === "file") {
+          if (isReadmeFile(item.path)) boost += 0.22;
+          else if (isMarkdownDocFile(item.path)) boost += 0.14;
+        }
 
         return {
           ...item,
@@ -891,6 +990,29 @@ const tryAtlasVectorSearch = async ({ repositoryId, queryEmbedding, limit = CAND
   }
 };
 
+const shouldRefreshPgActivityChunks = async (repositoryId) => {
+  const lastPgActivityAt = await pgvector.getLatestActivityUpdatedAt(repositoryId);
+  if (!lastPgActivityAt) return true;
+
+  const [latestEvent, latestCommit] = await Promise.all([
+    Event.findOne({ repositoryId, status: { $ne: "failed" } })
+      .sort({ createdAt: -1 })
+      .select("createdAt")
+      .lean(),
+    Commit.findOne({ repositoryId })
+      .sort({ createdAt: -1 })
+      .select("createdAt")
+      .lean(),
+  ]);
+
+  const latestEventAt = latestEvent?.createdAt ? new Date(latestEvent.createdAt) : null;
+  const latestCommitAt = latestCommit?.createdAt ? new Date(latestCommit.createdAt) : null;
+  return Boolean(
+    (latestEventAt && latestEventAt > lastPgActivityAt) ||
+      (latestCommitAt && latestCommitAt > lastPgActivityAt)
+  );
+};
+
 /**
  * Retrieve relevant RAG chunks for a repository question, indexing automatically if needed.
  */
@@ -899,13 +1021,30 @@ const retrieveRagContext = async ({
   accessToken,
   question,
   history = [],
+  userId = null,
   topK = TOP_K_CHUNKS,
 }) => {
-  const existingCount = await RagChunk.countDocuments({ repositoryId: repository._id });
+  const usePgVector = pgvector.isPgVectorEnabled();
+  const existingCount = await countRepositoryRagChunks(repository._id);
   let indexMeta = null;
 
-  if (existingCount === 0) {
-    indexMeta = await indexRepositoryForRag({ repository, accessToken, force: false });
+  const needsFullUpgrade =
+    Boolean(repository.ragIndexedAt) &&
+    Number(repository.ragIndexVersion || 1) < CURRENT_RAG_INDEX_VERSION;
+
+  if (existingCount === 0 || needsFullUpgrade) {
+    indexMeta = await indexRepositoryForRag({
+      repository,
+      accessToken,
+      force: false,
+      forceFull: needsFullUpgrade,
+    });
+  } else if (usePgVector) {
+    const needsRefresh = await shouldRefreshPgActivityChunks(repository._id);
+    if (needsRefresh) {
+      const hasEmbeddings = await pgvector.hasPgEmbeddings(repository._id);
+      await refreshActivityChunks(repository._id, hasEmbeddings);
+    }
   } else {
     const hasEmbeddings = Boolean(
       await RagChunk.exists({
@@ -919,25 +1058,39 @@ const retrieveRagContext = async ({
   const effectiveQuery = await rewriteSearchQuery({ question, history });
   const queryTokens = getQueryTokens(effectiveQuery);
 
-  const hasStoredEmbeddings = Boolean(
-    await RagChunk.exists({
-      repositoryId: repository._id,
-      embedding: { $exists: true, $ne: [] },
-    })
-  );
+  const hasStoredEmbeddings = usePgVector
+    ? await pgvector.hasPgEmbeddings(repository._id)
+    : Boolean(
+        await RagChunk.exists({
+          repositoryId: repository._id,
+          embedding: { $exists: true, $ne: [] },
+        })
+      );
   const queryEmbeddings = hasStoredEmbeddings
     ? await generateEmbeddings([effectiveQuery], "query")
     : null;
   const queryEmbedding = queryEmbeddings ? queryEmbeddings[0] : null;
 
-  let candidates = await tryAtlasVectorSearch({
-    repositoryId: repository._id,
-    queryEmbedding,
-    limit: CANDIDATE_K,
-  });
+  let candidates = usePgVector
+    ? await pgvector.searchRagChunksHybrid({
+        repositoryId: repository._id,
+        queryEmbedding,
+        queryText: effectiveQuery,
+        limit: CANDIDATE_K,
+      })
+    : await tryAtlasVectorSearch({
+        repositoryId: repository._id,
+        queryEmbedding,
+        limit: CANDIDATE_K,
+      });
 
   let totalIndexedCount = existingCount;
-  if (!candidates) {
+  if (usePgVector) {
+    totalIndexedCount = await pgvector.countRagChunks(repository._id);
+    if (!Array.isArray(candidates)) {
+      candidates = [];
+    }
+  } else if (!candidates) {
     const allChunks = await RagChunk.find({ repositoryId: repository._id }).lean();
     totalIndexedCount = allChunks.length;
     candidates = rankChunksForQuestion({
@@ -965,8 +1118,23 @@ const retrieveRagContext = async ({
     topK,
   });
 
+  let userMemories = [];
+  if (usePgVector && userId && queryEmbedding) {
+    try {
+      userMemories = await pgvector.searchUserMemories({
+        userId,
+        repositoryId: repository._id,
+        queryEmbedding,
+        limit: 3,
+      });
+    } catch {
+      userMemories = [];
+    }
+  }
+
   return {
     chunks: rerankedChunks,
+    userMemories,
     indexedChunkCount: totalIndexedCount,
     usedEmbeddings: Boolean(queryEmbedding),
     usedReranker,
@@ -987,6 +1155,8 @@ module.exports = {
   selectFilesForIndexing,
   generateEmbeddings,
   buildActivityRagChunks,
+  countRepositoryRagChunks,
+  deleteRepositoryRagChunks,
   refreshActivityChunks,
   indexRepositoryForRag,
   retrieveRagContext,

@@ -1,7 +1,11 @@
 const mongoose = require("mongoose");
 const Repository = require("../models/Repository.model");
 const User = require("../models/User.model");
-const { indexRepositoryForRag, refreshActivityChunks } = require("./rag.service");
+const {
+  indexRepositoryForRag,
+  refreshActivityChunks,
+  countRepositoryRagChunks,
+} = require("./rag.service");
 
 const activeJobs = new Set();
 const pendingJobs = new Map();
@@ -28,7 +32,7 @@ const runQueuedJob = async (repositoryId, hints) => {
   activeJobs.add(repositoryId);
   try {
     const repository = await Repository.findById(repositoryId)
-      .select("_id userId owner name defaultBranch private ragTreeSha ragChunkCount")
+      .select("_id userId owner name defaultBranch private ragTreeSha ragChunkCount ragIndexVersion")
       .lean();
     if (!repository) return;
 
@@ -54,7 +58,7 @@ const runQueuedJob = async (repositoryId, hints) => {
     }
 
     await refreshActivityChunks(repository._id, false);
-    const count = await mongoose.model("RagChunk").countDocuments({ repositoryId: repository._id });
+    const count = await countRepositoryRagChunks(repository._id);
     await Repository.updateOne(
       { _id: repository._id },
       {

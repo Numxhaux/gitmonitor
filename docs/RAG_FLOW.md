@@ -135,3 +135,5 @@ Computed in parallel across MongoDB collections:
 | `NVIDIA_TOOLS_ENABLED` | `true` | Set `false` to disable agentic tool-calling routing. |
 | `MONGODB_VECTOR_SEARCH_ENABLED` | `false` | Set `true` to use MongoDB Atlas `$vectorSearch` for Stage 1. |
 | `MONGODB_VECTOR_INDEX_NAME` | `rag_vector_index` | Atlas Vector Search index name on `ragchunks`. |
+| `PGVECTOR_DATABASE_URL` | *(unset)* | Optional PostgreSQL + `pgvector` connection string for HNSW + `tsvector` RRF search and `user_memories`. |
+| `PGVECTOR_EMBEDDING_DIM` | `1024` | Embedding dimension used for `pgvector` schema creation. |

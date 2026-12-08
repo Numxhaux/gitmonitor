@@ -2,6 +2,8 @@ const REPO_OR_GITHUB_PATTERNS = [
   /\b(repo|repos|repository|repositories|github|git|commit|commits|committed|committing|branch|branches|pull\s*requests?|prs?|issues?|webhooks?|contributors?|collaborators?|maintainers?|merges?|merged|merging|push|pushes|pushed|pushing|sha|shas|diffs?|codebase|source\s*code|readme|changelog|package\.json|pyproject\.toml|cargo\.toml|go\.mod|ci\/cd|stargazers?|monitored|branch\s*sync|synced)\b/i,
   /\b(this\s+project|the\s+project|my\s+project|this\s+app|the\s+app|my\s+app|this\s+code|the\s+code|these\s+files?|the\s+files?|folder\s+structure|project\s+structure|directory\s+structure|in\s+the\s+backend|in\s+the\s+frontend)\b/i,
   /\b(webhook\s+activity|daily\s+activity|commit\s+timing|peak\s+hour|peak\s+day|event\s+count|event\s+types?|activity\s+stats?|repository\s+analytics|repo\s+stats?|github\s+stats?|project\s+dependencies|project\s+tests?)\b/i,
+  /\bhow\s+(?:does\s+|do\s+)?(?:the\s+|our\s+|my\s+|this\s+)?(?:auth|authentication|login|oauth|jwt|rag|webhook|webhooks|sync|api|backend|frontend|database|project|app)\s+works?\b/i,
+  /\b(?:auth|authentication|login|oauth)\s+flow\b/i,
   /(?:^|\s|["'`])[\w.-]+\/(?:[\w.-]+\/)*[\w.-]+\.(?:js|jsx|ts|tsx|py|go|rs|java|cs|rb|php|sh|sql|md|mdx|json|ya?ml|toml|css|html)\b/i,
   /(?:^|\s|["'`])[\w.-]+\.(?:js|jsx|ts|tsx|py|go|rs|java|cs|rb|php|sh|sql|md|mdx|json|ya?ml|toml)\b/i,
 ];

@@ -218,3 +218,52 @@ test("RAG retrieval evaluation achieves 100% top-2 recall across golden reposito
 
   assert.equal(hits, goldenCases.length);
 });
+
+test("selectFilesForIndexing always keeps all README and Markdown docs even past MAX_INDEXED_FILES", () => {
+  const manySourceFiles = Array.from({ length: 140 }, (_, i) => ({
+    type: "blob",
+    path: `src/module_${i}.js`,
+    size: 500,
+  }));
+  const entries = [
+    ...manySourceFiles,
+    { type: "blob", path: "README.md", size: 250_000 },
+    { type: "blob", path: "packages/auth/README.md", size: 120_000 },
+    { type: "blob", path: "docs/auth.md", size: 150_000 },
+  ];
+
+  const selected = selectFilesForIndexing(entries);
+  const paths = selected.map((file) => file.path);
+  assert.ok(paths.includes("README.md"));
+  assert.ok(paths.includes("packages/auth/README.md"));
+  assert.ok(paths.includes("docs/auth.md"));
+});
+
+test("rerankChunks boosts README documentation for how/auth questions", async () => {
+  const candidates = [
+    {
+      sourceType: "file",
+      path: "src/routes/index.js",
+      startLine: 1,
+      endLine: 10,
+      score: 0.52,
+      content: "Registers auth middleware and routes.",
+    },
+    {
+      sourceType: "file",
+      path: "README.md",
+      startLine: 1,
+      endLine: 25,
+      score: 0.48,
+      content: "Authentication works using JWT bearer tokens and GitHub OAuth.",
+    },
+  ];
+
+  const { chunks } = await rerankChunks({
+    question: "How does auth work?",
+    candidates,
+    topK: 2,
+  });
+
+  assert.equal(chunks[0].path, "README.md");
+});

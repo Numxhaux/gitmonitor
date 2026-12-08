@@ -104,6 +104,11 @@ const repoSchema = new mongoose.Schema(
             default: 0,
         },
 
+        ragIndexVersion: {
+            type: Number,
+            default: 1,
+        },
+
         ragSyncStatus: {
             type: String,
             enum: ["never", "queued", "indexing", "completed", "failed"],

@@ -415,3 +415,50 @@ test("agentic tool chat answers general queries without calling tools and invoke
   assert.equal(toolResult.analytics.branchCount, 4);
   assert.match(toolResult.answer, /4 branches/);
 });
+
+test("returns insufficient repository knowledge when non-stats question has no repo context", async () => {
+  let providerCalled = false;
+  Event.aggregate = async () => [];
+  Commit.aggregate = async () => [];
+  Branch.aggregate = async () => [{ branchCount: 2 }];
+  BranchCommit.aggregate = async () => [{ uniqueCommits: [{ count: 5 }], branches: [], contributors: [] }];
+  axios.post = async () => {
+    providerCalled = true;
+    throw new Error("Should not call NVIDIA when context is empty");
+  };
+  process.env.NVIDIA_API_KEY = "test-nvidia-api-key";
+
+  const result = await analyzeRepositoryActivity({
+    repositoryId: "65f000000000000000000123",
+    question: "How does Stripe billing work?",
+    branchSyncStatus: "completed",
+    ragChunks: [],
+    now: new Date("2026-12-07T12:00:00.000Z"),
+  });
+
+  assert.equal(providerCalled, false);
+  assert.match(result.answer, /Not sufficient knowledge from your repository/i);
+  assert.doesNotMatch(result.answer, /NVIDIA analysis is unavailable/i);
+});
+
+test("never exposes NVIDIA unavailable message when non-stats question falls back without matching docs", async () => {
+  Event.aggregate = async () => [];
+  Commit.aggregate = async () => [];
+  Branch.aggregate = async () => [{ branchCount: 1 }];
+  BranchCommit.aggregate = async () => [{ uniqueCommits: [{ count: 1 }], branches: [], contributors: [] }];
+  axios.post = async () => {
+    throw Object.assign(new Error("Service unavailable"), { response: { status: 503 } });
+  };
+  process.env.NVIDIA_API_KEY = "test-nvidia-api-key";
+
+  const result = await analyzeRepositoryActivity({
+    repositoryId: "65f000000000000000000123",
+    question: "How does Kubernetes billing work?",
+    branchSyncStatus: "completed",
+    ragChunks: [{ sourceType: "file", path: "README.md", content: "Monitors GitHub webhooks." }],
+    now: new Date("2026-12-07T12:00:00.000Z"),
+  });
+
+  assert.match(result.answer, /Not sufficient knowledge from your repository/i);
+  assert.doesNotMatch(result.answer, /NVIDIA/i);
+});

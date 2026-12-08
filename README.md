@@ -21,26 +21,26 @@ A full-stack GitHub repository activity monitor, branch/contributor analytics pl
 ```text
 gitmonitor/
 ├── backend/              # Express 5 REST + SSE API, Mongoose models, webhooks, RAG engine
-├── frontend/             # React 19 + Vite SPA + Nginx production config
+├── frontend/             # React 19 + Vite SPA
 ├── docs/
 │   ├── OVERALL_FLOW.md       # System architecture & end-to-end data flows
 │   ├── RAG_FLOW.md           # Dual-mode routing, indexing, retrieval & reranking pipeline
 │   └── API_DOCUMENTATION.md  # Complete REST & SSE API reference
-└── docker-compose.yml    # MongoDB + Backend + Frontend Nginx stack
+└── scripts/              # Utility scripts
 ```
 
 ---
 
 ## Prerequisites
 
-- **Node.js 22+** and **npm** (for local development), **or Docker + Docker Compose** (for containerized deployment)
-- **MongoDB** (local MongoDB, MongoDB Atlas, or the included Docker `mongo:7` service)
+- **Node.js 22+** and **npm**
+- **MongoDB** (local MongoDB or MongoDB Atlas)
 - **GitHub OAuth App** (`Client ID` and `Client Secret` from *GitHub → Settings → Developer settings → OAuth Apps*)
 - **NVIDIA API Key** (`NVIDIA_API_KEY` from NVIDIA NIM / `integrate.api.nvidia.com`)
 
 ---
 
-## Option 1: Local Development Setup
+## Local Development Setup
 
 ### 1. Create a GitHub OAuth App
 In **GitHub → Settings → Developer settings → OAuth Apps → New OAuth App**:
@@ -102,50 +102,6 @@ Open **`http://localhost:5173`**.
 
 ---
 
-## Option 2: Production Deployment with Docker
-
-### 1. Configure `backend/.env`
-```bash
-cp backend/.env.example backend/.env
-```
-Set `MONGODB_URI` to `mongodb://mongo:27017/gitmonitor` (to use the Compose `mongo` container) or your MongoDB Atlas URI, and set your HTTPS domain for OAuth & webhooks:
-```env
-PORT=5000
-MONGODB_URI=mongodb://mongo:27017/gitmonitor
-JWT_SECRET_KEY=<64-char-random-hex>
-
-GITHUB_CLIENT_ID=<your-github-oauth-client-id>
-GITHUB_CLIENT_SECRET=<your-github-oauth-client-secret>
-GITHUB_CALLBACK_URL=https://<your-https-domain>/api/auth/github/callback
-
-FRONTEND_URL=https://<your-https-domain>
-BACKEND_PUBLIC_URL=https://<your-https-domain>
-GITHUB_WEBHOOK_SECRET=<strong-random-webhook-secret>
-
-NVIDIA_API_KEY=<your-nvidia-api-key>
-NVIDIA_API_BASE_URL=https://integrate.api.nvidia.com/v1
-NVIDIA_CHAT_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
-NVIDIA_EMBEDDING_MODEL=nvidia/nv-embedqa-e5-v5
-```
-
-### 2. Start Containers
-```bash
-# Expose frontend directly on port 80 (or use APP_PORT=8080 behind Caddy / Nginx / Tunnel)
-APP_PORT=8080 docker compose up -d --build
-```
-
-Check container health and logs:
-```bash
-docker compose ps
-docker compose logs -f backend
-```
-
-### 3. HTTPS & GitHub OAuth
-- Serve port `8080` over **HTTPS** using Caddy (`flush_interval -1` for SSE), Nginx (`proxy_buffering off`), Cloudflare Tunnel, or your cloud provider's HTTPS port publisher.
-- Update your **GitHub OAuth App** **Homepage URL** (`https://<your-https-domain>`) and **Authorization callback URL** (`https://<your-https-domain>/api/auth/github/callback`).
-
----
-
 ## Optional Environment Variables (`backend/.env`)
 
 | Variable | Default | Purpose |
@@ -155,6 +111,8 @@ docker compose logs -f backend
 | `NVIDIA_TOOLS_ENABLED` | `true` | Enables LLM tool-calling routing between general chat and RAG. |
 | `MONGODB_VECTOR_SEARCH_ENABLED` | `false` | Set `true` on MongoDB Atlas to query `$vectorSearch` on `ragchunks`. |
 | `MONGODB_VECTOR_INDEX_NAME` | `rag_vector_index` | Atlas Vector Search index name. |
+| `PGVECTOR_DATABASE_URL` | *(unset)* | Optional PostgreSQL + `pgvector` URL (e.g., Neon). Enables HNSW + full-text RRF hybrid RAG and per-user memory. |
+| `PGVECTOR_EMBEDDING_DIM` | `1024` | Vector dimension for `pgvector` tables (`1024` for `nvidia/nv-embedqa-e5-v5`). |
 
 ---
 

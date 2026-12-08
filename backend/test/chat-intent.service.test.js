@@ -36,6 +36,10 @@ test("routes repository and GitHub questions to rag mode", () => {
     "rag"
   );
   assert.equal(
+    classifyChatIntent({ question: "How does auth work?" }).mode,
+    "rag"
+  );
+  assert.equal(
     classifyChatIntent({ question: "What is inside backend/src/app.js?" }).mode,
     "rag"
   );

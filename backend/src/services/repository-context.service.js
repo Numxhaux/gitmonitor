@@ -6,6 +6,8 @@ const {
 const MAX_FILES = 10;
 const MAX_FILE_CHARACTERS = 6000;
 const MAX_TOTAL_CHARACTERS = 24000;
+const MAX_CODE_FILE_BYTES = 80_000;
+const MAX_DOC_FILE_BYTES = 500_000;
 const IGNORED_PATH_PARTS = new Set([
   ".git",
   "node_modules",
@@ -32,13 +34,23 @@ const getQueryTokens = (question) =>
       .filter((token) => token.length > 2 && !TOKEN_IGNORES.has(token))
   )];
 
+const isReadmeFile = (filePath = "") => {
+  const base = String(filePath || "").split("/").pop() || "";
+  return /^readme(?:\.[^/]*)?$/i.test(base);
+};
+
+const isMarkdownDocFile = (filePath = "") =>
+  /\.(?:md|mdx|rst)$/i.test(String(filePath || ""));
+
 const isEligibleFile = (entry) => {
-  if (
-    entry.type !== "blob" ||
-    !entry.path ||
-    (typeof entry.size === "number" && entry.size > 80_000) ||
-    IGNORED_FILE_PATTERN.test(entry.path)
-  ) {
+  if (!entry || entry.type !== "blob" || !entry.path || IGNORED_FILE_PATTERN.test(entry.path)) {
+    return false;
+  }
+
+  const maxSize = isReadmeFile(entry.path) || isMarkdownDocFile(entry.path)
+    ? MAX_DOC_FILE_BYTES
+    : MAX_CODE_FILE_BYTES;
+  if (typeof entry.size === "number" && entry.size > maxSize) {
     return false;
   }
 
@@ -173,6 +185,8 @@ module.exports = {
   getRepositoryContext,
   selectFiles,
   isEligibleFile,
+  isReadmeFile,
+  isMarkdownDocFile,
   redactFileContent,
   getQueryTokens,
 };
