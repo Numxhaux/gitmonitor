@@ -21,16 +21,20 @@ Thank you for considering contributing to **GitHub Monitor**! Contributions of a
 - Optional: **PostgreSQL with `pgvector`** (e.g., [Neon](https://neon.tech) free tier)
 - **GitHub OAuth App** & **NVIDIA API Key** (see [README.md](README.md))
 
-### Setup Steps
-1. **Fork & clone** the repository:
+### Setup & Fork Workflow
+1. **Fork the repository** on GitHub (`ragul023/gitmonitor` → `<your-username>/gitmonitor`) and clone your fork:
    ```bash
-   git clone https://github.com/ragul023/gitmonitor.git
+   git clone https://github.com/<your-username>/gitmonitor.git
    cd gitmonitor
+   git remote add upstream https://github.com/ragul023/gitmonitor.git
    ```
-2. **Create a feature branch:**
+2. **Sync `main` and create a dedicated branch** for the specific fix or feature:
    ```bash
-   git checkout -b feat/your-feature-name
+   git checkout main
+   git pull upstream main
+   git checkout -b fix/your-issue-or-feature
    ```
+   *(Use prefixes like `fix/...`, `feat/...`, `docs/...`, or `test/...`—never open a PR directly from `main`.)*
 3. **Backend setup:**
    ```bash
    cd backend
@@ -76,11 +80,33 @@ npm run build
 
 ---
 
-## Pull Request Process
+## Pull Request & CI/CD Verification Process
 
-1. Keep PRs focused and scoped to one logical change.
-2. Include unit tests for backend logic, controllers, or RAG changes.
-3. Update relevant documentation (`README.md`, `docs/*.md`) if endpoints, env vars, or workflows change.
-4. Reference any related issue in your PR description and summarize what you tested.
+1. Push your branch to **your fork**:
+   ```bash
+   git push origin fix/your-issue-or-feature
+   ```
+2. Open a **Pull Request** targeting `ragul023/gitmonitor:main` and fill out the [Pull Request Template](.github/PULL_REQUEST_TEMPLATE.md).
+3. **Automated CI Verification (`.github/workflows/ci.yml`):**
+   Every PR automatically runs:
+   - **Secret & Config Hygiene (`hygiene-check`)**: Fails if `.env` or private key files are committed.
+   - **Backend Tests (`backend-test`)**: Runs `npm ci`, migration syntax check, and `npm test` on Node 22.
+   - **Frontend Lint & Build (`frontend-build`)**: Runs `npm ci`, `npm run lint`, and `npm run build` on Node 22.
+   - **Required Gate (`CI Passed`)**: Confirms all checks passed before maintainer review.
+4. **Review & Merge:**
+   Once CI is green and the maintainer approves and merges your PR into `main`, **CD (`.github/workflows/cd.yml`)** automatically builds the production bundle and triggers configured deployment hooks.
+
+---
+
+## Maintainer Repository Setup (Branch Protection & Deploy Secrets)
+
+To enforce CI verification before merging community PRs on GitHub:
+1. Go to **Repository Settings → Branches → Add branch protection rule** for `main`.
+2. Enable **Require a pull request before merging**.
+3. Enable **Require status checks to pass before merging** and select **`CI Passed`** (and/or `Secret & Config Hygiene`, `Backend Tests`, `Frontend Lint & Build`).
+4. *(Optional CD hooks)* Under **Settings → Secrets and variables → Actions**, add:
+   - `RENDER_DEPLOY_HOOK_URL` (backend auto-deploy webhook)
+   - `VERCEL_DEPLOY_HOOK_URL` (frontend auto-deploy webhook)
+   - `VITE_API_BASE_URL` (Actions variable for the production API URL during CD builds)
 
 By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE).

@@ -1,0 +1,85 @@
+name: CD Release & Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-main-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify-and-package:
+    name: Verify & Package Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install & test backend
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+
+      - name: Install & build frontend
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '/api' }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Upload frontend production bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+
+  deploy:
+    name: Trigger Deploy Hooks
+    needs: verify-and-package
+    runs-on: ubuntu-latest
+    env:
+      RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      VERCEL_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+    steps:
+      - name: Trigger backend deploy hook (Render)
+        if: env.RENDER_HOOK != ''
+        run: curl -fsSL -X POST "$RENDER_HOOK"
+
+      - name: Trigger frontend deploy hook (Vercel)
+        if: env.VERCEL_HOOK != ''
+        run: curl -fsSL -X POST "$VERCEL_HOOK"
+
+      - name: Write CD summary
+        shell: bash
+        run: |
+          {
+            echo "### CD Summary"
+            echo "- Verified backend tests and built \`frontend/dist\` artifact."
+            if [ -n "$RENDER_HOOK" ]; then
+              echo "- Triggered backend deploy hook."
+            else
+              echo "- Backend deploy hook skipped (\`RENDER_DEPLOY_HOOK_URL\` secret not set)."
+            fi
+            if [ -n "$VERCEL_HOOK" ]; then
+              echo "- Triggered frontend deploy hook."
+            else
+              echo "- Frontend deploy hook skipped (\`VERCEL_DEPLOY_HOOK_URL\` secret not set)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,107 @@
+name: CI Verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene-check:
+    name: Secret & Config Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify no .env or private key files are committed
+        shell: bash
+        run: |
+          TRACKED_SECRETS=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.(pem|key|p12|pfx)$' | grep -vE '\.env\.example$' || true)
+          if [ -n "$TRACKED_SECRETS" ]; then
+            echo "Error: Sensitive environment or key files must not be committed:"
+            echo "$TRACKED_SECRETS"
+            exit 1
+          fi
+          test -f backend/.env.example
+          test -f frontend/.env.example
+
+  backend-test:
+    name: Backend Tests
+    needs: hygiene-check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Verify migration script syntax
+        run: node --check scripts/migrate-rag-to-pgvector.js
+
+      - name: Run backend unit and RAG tests
+        run: npm test
+
+  frontend-build:
+    name: Frontend Lint & Build
+    needs: hygiene-check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Build production Vite bundle
+        env:
+          VITE_API_BASE_URL: /api
+        run: npm run build
+
+  ci-passed:
+    name: CI Passed
+    if: always()
+    needs: [hygiene-check, backend-test, frontend-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check all required jobs succeeded
+        shell: bash
+        run: |
+          if [ "${{ needs.hygiene-check.result }}" != "success" ] || \
+             [ "${{ needs.backend-test.result }}" != "success" ] || \
+             [ "${{ needs.frontend-build.result }}" != "success" ]; then
+            echo "One or more CI verification jobs failed."
+            exit 1
+          fi
+          echo "All CI verification checks passed."

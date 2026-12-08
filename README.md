@@ -23,18 +23,22 @@ A full-stack GitHub repository activity monitor, branch/contributor analytics pl
 
 ```text
 gitmonitor/
+├── .github/
+│   ├── workflows/            # GitHub Actions CI verification (PRs) & CD release/deploy (main)
+│   ├── ISSUE_TEMPLATE/       # Bug report & feature request templates
+│   └── PULL_REQUEST_TEMPLATE.md
 ├── backend/
 │   ├── scripts/              # MongoDB -> pgvector migration script
 │   ├── src/                  # Express 5 REST + SSE API, Mongoose models, webhooks, RAG engine
 │   └── test/                 # Node.js built-in test runner unit & RAG evaluation tests
 ├── frontend/                 # React 19 + Vite SPA (Dark & Light themes)
 ├── docs/
-│   ├── OVERALL_FLOW.md       # System architecture & end-to-end data flows
+│   ├── OVERALL_FLOW.md       # System architecture, end-to-end flows & CI/CD pipeline
 │   ├── RAG_FLOW.md           # Dual-mode routing, indexing, retrieval & feedback training
 │   ├── API_DOCUMENTATION.md  # Complete REST & SSE API reference
 │   └── FUTURE_PLAN.md        # Product & technical roadmap
 ├── scripts/                  # Utility scripts
-├── CONTRIBUTING.md           # Contributor setup, checks, and PR guidelines
+├── CONTRIBUTING.md           # Fork -> branch -> PR -> CI/CD contributor guide
 ├── CONTRIBUTORS.md           # Maintainers & community contributors
 └── LICENSE                   # MIT License
 ```
@@ -150,6 +154,17 @@ cd frontend
 npm run lint
 npm run build
 ```
+
+---
+
+## Open-Source CI/CD Workflow
+
+1. Contributors **fork** this repository, create a dedicated branch (`fix/...` or `feat/...`), and open a **Pull Request** to `main`.
+2. **CI (`.github/workflows/ci.yml`)** automatically verifies secret hygiene, backend unit/RAG tests (`npm test`), frontend ESLint (`npm run lint`), and Vite production build (`npm run build`) via the **`CI Passed`** gate.
+3. Once CI passes, the maintainer reviews and merges into `main`.
+4. **CD (`.github/workflows/cd.yml`)** automatically packages the production `frontend-dist` artifact and triggers optional `RENDER_DEPLOY_HOOK_URL` / `VERCEL_DEPLOY_HOOK_URL` deployment hooks.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for fork setup and branch protection details.
 
 ---
 

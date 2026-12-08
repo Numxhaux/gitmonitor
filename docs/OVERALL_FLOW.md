@@ -120,3 +120,22 @@ flowchart TD
 - **Events (`/events`)**: Filterable/searchable paginated log (`GET /api/events`, `GET /api/events/filters`, `GET /api/events/:id`) showing commit diffs and changed files.
 - **Branches (`/branches`)**: Branch inventory, sync controls, and paginated per-branch commits and contributor rankings.
 - **AI Chat & RAG (`/ai`)**: Dual-mode streaming assistant handling general OpenAI-style conversation and grounded repository RAG + statistical analysis (detailed in [RAG_FLOW.md](file:///e:/gitmonitor/docs/RAG_FLOW.md)).
+
+---
+
+## 3. Open-Source CI/CD & Release Flow
+
+```mermaid
+flowchart LR
+    F["Contributor Forks Repo & Creates Branch (fix/... or feat/...)"] --> PR["Opens Pull Request -> main"]
+    PR --> CI1["CI: Secret & .env Hygiene Check"]
+    CI1 --> CI2["CI: Backend npm ci + npm test"]
+    CI1 --> CI3["CI: Frontend npm ci + lint + build"]
+    CI2 --> GATE["Required Check: CI Passed"]
+    CI3 --> GATE
+    GATE --> MRG["Maintainer Reviews & Merges to main"]
+    MRG --> CD["CD (.github/workflows/cd.yml): Package frontend-dist & Trigger Deploy Hooks"]
+```
+
+- **Fork PR Safety (`ci.yml`):** Runs with `permissions: contents: read` and zero access to repository deployment secrets.
+- **Post-Merge CD (`cd.yml`):** Runs on `push` to `main`, uploads the verified `frontend/dist` artifact, and triggers optional `RENDER_DEPLOY_HOOK_URL` / `VERCEL_DEPLOY_HOOK_URL` webhooks.
