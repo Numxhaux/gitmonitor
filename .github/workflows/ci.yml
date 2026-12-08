@@ -24,18 +24,26 @@ jobs:
       - name: Verify no .env or private key files are committed
         shell: bash
         run: |
-          TRACKED_SECRETS=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.(pem|key|p12|pfx)$' | grep -vE '\.env\.example$' || true)
+          set +e
+          TRACKED_SECRETS=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.(pem|key|p12|pfx)$' | grep -vE '\.env\.example$')
+          set -e
           if [ -n "$TRACKED_SECRETS" ]; then
             echo "Error: Sensitive environment or key files must not be committed:"
             echo "$TRACKED_SECRETS"
             exit 1
           fi
-          test -f backend/.env.example
-          test -f frontend/.env.example
+          if [ ! -f backend/.env.example ]; then
+            echo "Error: backend/.env.example is missing."
+            exit 1
+          fi
+          if [ ! -f frontend/.env.example ]; then
+            echo "Error: frontend/.env.example is missing."
+            exit 1
+          fi
+          echo "Hygiene check passed."
 
   backend-test:
     name: Backend Tests
-    needs: hygiene-check
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -62,7 +70,6 @@ jobs:
 
   frontend-build:
     name: Frontend Lint & Build
-    needs: hygiene-check
     runs-on: ubuntu-latest
     defaults:
       run:
