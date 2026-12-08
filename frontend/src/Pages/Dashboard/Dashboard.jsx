@@ -28,6 +28,83 @@ const relativeTime = (value) => {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 };
 
+function DashboardSkeleton() {
+  return (
+    <div
+      className="dashboard dashboard-skeleton"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <div className="dashboard-skeleton-status">
+        <span className="dashboard-skeleton-spinner" aria-hidden="true" />
+        <span>Loading dashboard</span>
+      </div>
+
+      <div className="dash-repo-card glass" aria-hidden="true">
+        <div className="dash-repo-left">
+          <span className="dashboard-skeleton-block dashboard-skeleton-repo-icon" />
+          <div className="dashboard-skeleton-repo-copy">
+            <span className="dashboard-skeleton-block dashboard-skeleton-line dashboard-skeleton-line--wide" />
+            <span className="dashboard-skeleton-block dashboard-skeleton-line dashboard-skeleton-line--medium" />
+          </div>
+        </div>
+        <span className="dashboard-skeleton-block dashboard-skeleton-pill" />
+      </div>
+
+      <div className="dash-stats" aria-hidden="true">
+        {["events", "pushes", "pull-requests", "issues"].map((item) => (
+          <div className="stat-card dashboard-skeleton-stat" key={item}>
+            <span className="dashboard-skeleton-block dashboard-skeleton-stat-icon" />
+            <span className="dashboard-skeleton-stat-copy">
+              <span className="dashboard-skeleton-block dashboard-skeleton-line dashboard-skeleton-line--number" />
+              <span className="dashboard-skeleton-block dashboard-skeleton-line dashboard-skeleton-line--label" />
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div className="dash-grid" aria-hidden="true">
+        <section className="dash-activity-panel glass dashboard-skeleton-panel">
+          <div className="dash-panel-header">
+            <span className="dashboard-skeleton-block dashboard-skeleton-line dashboard-skeleton-line--heading" />
+            <span className="dashboard-skeleton-block dashboard-skeleton-line dashboard-skeleton-line--link" />
+          </div>
+          <div className="dash-activity-list">
+            {[0, 1, 2, 3].map((item) => (
+              <div className="dashboard-skeleton-activity" key={item}>
+                <span className="dashboard-skeleton-block dashboard-skeleton-activity-icon" />
+                <span className="dashboard-skeleton-activity-copy">
+                  <span className="dashboard-skeleton-block dashboard-skeleton-line dashboard-skeleton-line--wide" />
+                  <span className="dashboard-skeleton-block dashboard-skeleton-line dashboard-skeleton-line--medium" />
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="dash-chart-panel glass dashboard-skeleton-panel">
+          <div className="dash-panel-header">
+            <span className="dashboard-skeleton-block dashboard-skeleton-line dashboard-skeleton-line--heading" />
+            <span className="dashboard-skeleton-block dashboard-skeleton-line dashboard-skeleton-line--link" />
+          </div>
+          <div className="dashboard-skeleton-chart">
+            {[36, 66, 48, 82, 56, 72, 42].map((height, index) => (
+              <div className="dashboard-skeleton-chart-column" key={index}>
+                <span
+                  className="dashboard-skeleton-block dashboard-skeleton-chart-bar"
+                  style={{ height: `${height}%` }}
+                />
+                <span className="dashboard-skeleton-block dashboard-skeleton-chart-label" />
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
 function Dashboard({
   selectedRepositoryId,
   selectedRepository,
@@ -112,7 +189,7 @@ function Dashboard({
     : "No activity recorded";
 
   if (loading) {
-    return <div className="dashboard-state glass">Loading dashboard…</div>;
+    return <DashboardSkeleton />;
   }
 
   if (error) {

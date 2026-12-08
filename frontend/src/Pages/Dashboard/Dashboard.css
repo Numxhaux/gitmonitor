@@ -17,6 +17,142 @@
   justify-content: space-between;
 }
 
+.dashboard-skeleton-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.dashboard-skeleton-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-light);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: dashboard-skeleton-spin 0.8s linear infinite;
+}
+
+.dashboard-skeleton-block {
+  display: block;
+  background: linear-gradient(
+    100deg,
+    var(--bg-surface-2) 20%,
+    var(--bg-elevated) 45%,
+    var(--bg-surface-2) 70%
+  );
+  background-size: 220% 100%;
+  animation: dashboard-skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+.dashboard-skeleton-repo-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+}
+
+.dashboard-skeleton-repo-copy,
+.dashboard-skeleton-stat-copy,
+.dashboard-skeleton-activity-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dashboard-skeleton-line {
+  height: 10px;
+  border-radius: 999px;
+}
+
+.dashboard-skeleton-line--wide { width: 190px; }
+.dashboard-skeleton-line--medium { width: 125px; }
+.dashboard-skeleton-line--number { width: 54px; height: 20px; }
+.dashboard-skeleton-line--label { width: 76px; height: 9px; }
+.dashboard-skeleton-line--heading { width: 145px; height: 13px; }
+.dashboard-skeleton-line--link { width: 56px; height: 10px; }
+
+.dashboard-skeleton-pill {
+  width: 116px;
+  height: 30px;
+  border-radius: var(--radius-md);
+}
+
+.dashboard-skeleton-stat {
+  min-height: 92px;
+}
+
+.dashboard-skeleton-stat-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: var(--radius-md);
+}
+
+.dashboard-skeleton-panel {
+  min-height: 320px;
+}
+
+.dashboard-skeleton-activity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.dashboard-skeleton-activity-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+}
+
+.dashboard-skeleton-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 240px;
+  padding: var(--space-5);
+}
+
+.dashboard-skeleton-chart-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  height: 190px;
+}
+
+.dashboard-skeleton-chart-bar {
+  width: min(100%, 40px);
+  min-height: 16px;
+  border-radius: 6px 6px 0 0;
+}
+
+.dashboard-skeleton-chart-label {
+  width: 28px;
+  height: 8px;
+  border-radius: 999px;
+}
+
+@keyframes dashboard-skeleton-shimmer {
+  to { background-position: -220% 0; }
+}
+
+@keyframes dashboard-skeleton-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-skeleton-block,
+  .dashboard-skeleton-spinner {
+    animation: none;
+  }
+}
+
 .dashboard-state button,
 .dashboard-empty button {
   display: inline-flex;

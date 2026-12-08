@@ -249,12 +249,12 @@ function LandingPage() {
           </div>
 
           <h1 className="hero-title">
-            Know what is happening in your repositories.
+            GitHub repository monitoring, made clear.
           </h1>
 
           <p className="hero-subtitle">
-            GitHub Monitor turns repository activity into a clear view of
-            everything happening across your connected GitHub repositories.
+            Track repository activity, commits, pull requests, issues, and
+            contributor trends in one GitHub monitoring dashboard.
           </p>
 
           <div className="hero-buttons">
@@ -416,7 +416,6 @@ function LandingPage() {
           </div>
         </div>
       </section>
-
       {/* FOOTER */}
 
       <footer className="landing-footer">

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://gitmonitor-phi.vercel.app/sitemap.xml
