@@ -1,8 +1,21 @@
 # GitHub Monitor
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI Verification](https://github.com/ragul023/gitmonitor/actions/workflows/ci.yml/badge.svg)](https://github.com/ragul023/gitmonitor/actions/workflows/ci.yml)
 
 A full-stack GitHub repository activity monitor, branch/contributor analytics platform, and dual-mode **AI Chat + Repository RAG** assistant.
+
+---
+
+## Screenshots
+
+| AI Chat & Repository RAG | Dashboard Overview |
+| :---: | :---: |
+| ![AI Chat and Repository RAG](docs/screenshots/ai-assistant.jpg) | ![Dashboard Overview](docs/screenshots/dashboard.png) |
+
+| Real-Time Webhook Events | Branch Analytics |
+| :---: | :---: |
+| ![Webhook Events Log](docs/screenshots/events.png) | ![Branch Analytics](docs/screenshots/branches.png) |
 
 ---
 
@@ -33,6 +46,7 @@ gitmonitor/
 │   └── test/                 # Node.js built-in test runner unit & RAG evaluation tests
 ├── frontend/                 # React 19 + Vite SPA (Dark & Light themes)
 ├── docs/
+│   ├── screenshots/          # Application UI screenshots used in README
 │   ├── OVERALL_FLOW.md       # System architecture, end-to-end flows & CI/CD pipeline
 │   ├── RAG_FLOW.md           # Dual-mode routing, indexing, retrieval & feedback training
 │   ├── API_DOCUMENTATION.md  # Complete REST & SSE API reference
