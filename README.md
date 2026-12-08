@@ -162,7 +162,8 @@ npm run build
 1. Contributors **fork** this repository, create a dedicated branch (`fix/...` or `feat/...`), and open a **Pull Request** to `main`.
 2. **CI (`.github/workflows/ci.yml`)** automatically verifies secret hygiene, backend unit/RAG tests (`npm test`), frontend ESLint (`npm run lint`), and Vite production build (`npm run build`) via the **`CI Passed`** gate.
 3. Once CI passes, the maintainer reviews and merges into `main`.
-4. **CD (`.github/workflows/cd.yml`)** automatically packages the production `frontend-dist` artifact and triggers optional `RENDER_DEPLOY_HOOK_URL` / `VERCEL_DEPLOY_HOOK_URL` deployment hooks.
+4. **Contributor Sync (`.github/workflows/contributors.yml`)** automatically adds the merged PR author to [CONTRIBUTORS.md](CONTRIBUTORS.md).
+5. **CD (`.github/workflows/cd.yml`)** automatically packages the production `frontend-dist` artifact and triggers optional `RENDER_DEPLOY_HOOK_URL` / `VERCEL_DEPLOY_HOOK_URL` deployment hooks.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for fork setup and branch protection details.
 

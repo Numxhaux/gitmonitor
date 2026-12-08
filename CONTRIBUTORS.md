@@ -14,6 +14,8 @@ Thank you to everyone who has built, improved, and maintained **GitHub Monitor**
 
 ## Community Contributors
 
+*(Contributors are added here automatically by [`.github/workflows/contributors.yml`](.github/workflows/contributors.yml) when their Pull Request is merged into `main`.)*
+
 *No external community contributions yet—be the first! See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.*
 
 <!--

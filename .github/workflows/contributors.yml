@@ -1,0 +1,68 @@
+name: Add Merged PR Contributor
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: contributors-md-sync
+  cancel-in-progress: false
+
+jobs:
+  update-contributors:
+    name: Update CONTRIBUTORS.md
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout default branch (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Update CONTRIBUTORS.md for merged PR author
+        env:
+          CONTRIBUTORS_FILE: CONTRIBUTORS.md
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node .github/scripts/update-contributors.js
+
+      - name: Commit and push (or open PR if main is protected)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if git diff --quiet CONTRIBUTORS.md; then
+            echo "No changes to CONTRIBUTORS.md."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CONTRIBUTORS.md
+          git commit -m "docs: add @${PR_AUTHOR} to CONTRIBUTORS.md (PR #${PR_NUMBER}) [skip ci]"
+
+          if git push origin HEAD:main; then
+            echo "Pushed CONTRIBUTORS.md update directly to main."
+            exit 0
+          fi
+
+          BRANCH_NAME="contributors/add-${PR_AUTHOR//[^a-zA-Z0-9._-]/-}-pr-${PR_NUMBER}"
+          git push -f origin "HEAD:refs/heads/${BRANCH_NAME}"
+          gh pr create \
+            --base main \
+            --head "${BRANCH_NAME}" \
+            --title "docs: add @${PR_AUTHOR} to CONTRIBUTORS.md" \
+            --body "Automatically adds @${PR_AUTHOR} to \`CONTRIBUTORS.md\` following merged PR #${PR_NUMBER}."

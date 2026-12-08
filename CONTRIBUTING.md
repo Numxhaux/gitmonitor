@@ -94,17 +94,20 @@ npm run build
    - **Frontend Lint & Build (`frontend-build`)**: Runs `npm ci`, `npm run lint`, and `npm run build` on Node 22.
    - **Required Gate (`CI Passed`)**: Confirms all checks passed before maintainer review.
 4. **Review & Merge:**
-   Once CI is green and the maintainer approves and merges your PR into `main`, **CD (`.github/workflows/cd.yml`)** automatically builds the production bundle and triggers configured deployment hooks.
+   Once CI is green and the maintainer approves and merges your PR into `main`:
+   - **Contributor Recognition (`.github/workflows/contributors.yml`)** automatically adds your GitHub username and PR summary to [CONTRIBUTORS.md](CONTRIBUTORS.md).
+   - **CD (`.github/workflows/cd.yml`)** automatically builds the production bundle and triggers configured deployment hooks.
 
 ---
 
 ## Maintainer Repository Setup (Branch Protection & Deploy Secrets)
 
 To enforce CI verification before merging community PRs on GitHub:
-1. Go to **Repository Settings → Branches → Add branch protection rule** for `main`.
+1. Go to **Repository Settings → Branches → Add branch protection rule** for `main` (or **Settings → Rules → Rulesets**).
 2. Enable **Require a pull request before merging**.
-3. Enable **Require status checks to pass before merging** and select **`CI Passed`** (and/or `Secret & Config Hygiene`, `Backend Tests`, `Frontend Lint & Build`).
-4. *(Optional CD hooks)* Under **Settings → Secrets and variables → Actions**, add:
+3. Enable **Require status checks to pass before merging** and select **`CI Passed`**.
+4. Under **Settings → Actions → General → Workflow permissions**, ensure **Read and write permissions** (and **Allow GitHub Actions to create and approve pull requests**, in case `main` rulesets require PR fallback for [contributors.yml](.github/workflows/contributors.yml)) are enabled.
+5. *(Optional CD hooks)* Under **Settings → Secrets and variables → Actions**, add:
    - `RENDER_DEPLOY_HOOK_URL` (backend auto-deploy webhook)
    - `VERCEL_DEPLOY_HOOK_URL` (frontend auto-deploy webhook)
    - `VITE_API_BASE_URL` (Actions variable for the production API URL during CD builds)
