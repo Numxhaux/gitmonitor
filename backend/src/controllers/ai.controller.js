@@ -316,7 +316,12 @@ const executeChatRequest = async ({ req, onStatus, onDelta }) => {
   if (!req.body?.repositoryId) {
     if (mode === "general") {
       onStatus?.("Generating response...");
-      const result = await chatGeneralAssistant({ question, history, onDelta });
+      const result = await chatGeneralAssistant({
+        question,
+        history,
+        userId: req.user.user_id,
+        onDelta,
+      });
       const persistence = await persistChatTurn({
         userId: req.user.user_id,
         repositoryId: null,
@@ -379,7 +384,11 @@ const executeChatRequest = async ({ req, onStatus, onDelta }) => {
         history,
         onStatus,
       });
-      result = agentic || (await chatGeneralAssistant({ question, history }));
+      result = agentic || (await chatGeneralAssistant({
+        question,
+        history,
+        userId: req.user.user_id,
+      }));
     } else {
       result = await runUnifiedAiChat({
         repository,
@@ -392,7 +401,11 @@ const executeChatRequest = async ({ req, onStatus, onDelta }) => {
       });
     }
   } else if (mode === "general") {
-    result = await chatGeneralAssistant({ question, history });
+    result = await chatGeneralAssistant({
+      question,
+      history,
+      userId: req.user.user_id,
+    });
   } else {
     const t0 = Date.now();
     const ragResult = await retrieveRagContext({
@@ -582,6 +595,8 @@ const getChatSession = async (req, res) => {
           sources: msg.sources || [],
           ragStats: msg.ragStats,
           feedback: msg.feedback || null,
+          feedbackReason: msg.feedbackReason || null,
+          feedbackReport: msg.feedbackReport || null,
         })),
       },
     });
@@ -617,6 +632,21 @@ const submitMessageFeedback = async (req, res) => {
       return res.status(400).json({ message: "Feedback must be 'up' or 'down'" });
     }
 
+    const feedbackReason =
+      feedback === "down" && typeof req.body?.reason === "string"
+        ? req.body.reason.trim().slice(0, 120)
+        : "";
+    const feedbackReport =
+      feedback === "down" && typeof req.body?.report === "string"
+        ? req.body.report.trim().slice(0, 600)
+        : "";
+
+    const updateSet = {
+      "messages.$.feedback": feedback,
+      "messages.$.feedbackReason": feedbackReason || undefined,
+      "messages.$.feedbackReport": feedbackReport || undefined,
+    };
+
     const updated = await ChatSession.findOneAndUpdate(
       {
         _id: sessionId,
@@ -624,7 +654,7 @@ const submitMessageFeedback = async (req, res) => {
         "messages._id": messageId,
       },
       {
-        $set: { "messages.$.feedback": feedback },
+        $set: updateSet,
       },
       { new: true }
     );
@@ -636,18 +666,42 @@ const submitMessageFeedback = async (req, res) => {
     if (isDbConnected()) {
       await AiTelemetry.updateOne(
         { userId: req.user.user_id, sessionId, messageId },
-        { $set: { feedback } }
+        {
+          $set: {
+            feedback,
+            feedbackReason: feedbackReason || undefined,
+            feedbackReport: feedbackReport || undefined,
+          },
+        }
       );
     }
 
-    if (feedback === "up" && pgvector.isPgVectorEnabled() && Array.isArray(updated.messages)) {
+    if (pgvector.isPgVectorEnabled() && Array.isArray(updated.messages)) {
       const idx = updated.messages.findIndex((msg) => String(msg._id) === String(messageId));
       const assistantMsg = idx >= 0 ? updated.messages[idx] : null;
       const userMsg = idx > 0 && updated.messages[idx - 1]?.role === "user" ? updated.messages[idx - 1] : null;
+
       if (assistantMsg?.content) {
-        const memoryContent = userMsg?.content
-          ? `Q: ${userMsg.content.slice(0, 280)}\nA: ${assistantMsg.content.slice(0, 520)}`
-          : assistantMsg.content.slice(0, 600);
+        const memoryType = feedback === "up" ? "feedback_up" : "feedback_correction";
+        const memoryContent =
+          feedback === "up"
+            ? [
+                "Verified correct answer:",
+                userMsg?.content ? `Q: ${userMsg.content.slice(0, 280)}` : "",
+                `A: ${assistantMsg.content.slice(0, 520)}`,
+              ]
+                .filter(Boolean)
+                .join("\n")
+            : [
+                "User correction report:",
+                userMsg?.content ? `Q: ${userMsg.content.slice(0, 240)}` : "",
+                `Previous answer: ${assistantMsg.content.slice(0, 240)}`,
+                feedbackReason ? `Reported issue: ${feedbackReason}` : "",
+                feedbackReport ? `Expected/Correction: ${feedbackReport}` : "",
+              ]
+                .filter(Boolean)
+                .join("\n");
+
         void (async () => {
           try {
             const embeddings = await generateEmbeddings([memoryContent], "passage");
@@ -655,10 +709,14 @@ const submitMessageFeedback = async (req, res) => {
               id: `mem:msg:${String(messageId)}`,
               userId: req.user.user_id,
               repositoryId: updated.repositoryId ? String(updated.repositoryId) : null,
-              memoryType: "feedback_up",
+              memoryType,
               content: memoryContent,
               embedding: embeddings ? embeddings[0] : null,
-              metadata: { sessionId: String(sessionId), messageId: String(messageId) },
+              metadata: {
+                sessionId: String(sessionId),
+                messageId: String(messageId),
+                ...(feedbackReason ? { reason: feedbackReason } : {}),
+              },
             });
           } catch (memErr) {
             console.warn("User memory save skipped:", memErr.message);
@@ -667,7 +725,13 @@ const submitMessageFeedback = async (req, res) => {
       }
     }
 
-    return res.status(200).json({ messageId, feedback });
+    return res.status(200).json({
+      messageId,
+      feedback,
+      feedbackReason: feedbackReason || null,
+      feedbackReport: feedbackReport || null,
+      trained: true,
+    });
   } catch (error) {
     return sendError(res, error, "Message feedback");
   }

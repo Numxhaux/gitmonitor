@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import "./Auth.css";
 
 import { login } from "../api/auth.api";
+import ThemeToggle from "../Components/ThemeToggle/ThemeToggle";
 
 function Login() {
   const pageRef = useRef(null);
@@ -214,9 +215,12 @@ function Login() {
 
           </Link>
 
-          <div className="secure-badge">
-            <span className="pulse-dot" />
-            Secure connection
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <ThemeToggle />
+            <div className="secure-badge">
+              <span className="pulse-dot" />
+              Secure connection
+            </div>
           </div>
 
         </div>

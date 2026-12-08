@@ -1,11 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { LogOut, Moon, Palette, ShieldCheck, Sun, UserRound } from "lucide-react";
 import { FaGithub } from "react-icons/fa";
+import { useTheme } from "../../context/themeContext";
 import "./Settings.css";
 
 function Settings({ user, onUserUpdate }) {
   const navigate = useNavigate();
+  const { theme, setTheme } = useTheme();
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -61,6 +63,36 @@ function Settings({ user, onUserUpdate }) {
             </button>
           </div>
         )}
+      </section>
+
+      <section className="settings-card glass">
+        <div className="settings-card-heading">
+          <Palette size={18} />
+          <h2>Appearance</h2>
+        </div>
+        <p className="settings-session-note">
+          Choose between dark and light theme across the entire application.
+        </p>
+        <div className="settings-theme-options" role="radiogroup" aria-label="Application theme">
+          <button
+            type="button"
+            className={`settings-theme-btn ${theme === "dark" ? "is-active" : ""}`}
+            onClick={() => setTheme("dark")}
+            aria-pressed={theme === "dark"}
+          >
+            <Moon size={16} />
+            <span>Dark Theme</span>
+          </button>
+          <button
+            type="button"
+            className={`settings-theme-btn ${theme === "light" ? "is-active" : ""}`}
+            onClick={() => setTheme("light")}
+            aria-pressed={theme === "light"}
+          >
+            <Sun size={16} />
+            <span>Light Theme</span>
+          </button>
+        </div>
       </section>
 
       <section className="settings-card glass">

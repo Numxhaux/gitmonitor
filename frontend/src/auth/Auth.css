@@ -987,3 +987,33 @@
     gap: 16px;
   }
 }
+
+/* =========================================
+   LIGHT THEME OVERRIDES
+   ========================================= */
+
+[data-theme="light"] .secure-badge {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+[data-theme="light"] .auth-card,
+[data-theme="light"] .activity-card {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--border);
+}
+
+[data-theme="light"] .connect-item strong,
+[data-theme="light"] .connect-skip:hover,
+[data-theme="light"] .github-connect-icon svg,
+[data-theme="light"] .connect-github-btn svg:first-child {
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .connect-item span,
+[data-theme="light"] .connect-skip {
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .connect-skip:hover {
+  background: rgba(15, 23, 42, 0.05);
+}

@@ -1,10 +1,12 @@
 const axios = require("axios");
+const mongoose = require("mongoose");
 const RagChunk = require("../models/RagChunk.model");
 const Repository = require("../models/Repository.model");
 const Event = require("../models/Events.models");
 const Commit = require("../models/Commit.model");
 const Branch = require("../models/Branch.model");
 const BranchCommit = require("../models/BranchCommit.model");
+const ChatSession = require("../models/ChatSession.model");
 const {
   getGithubRepositoryTree,
   getGithubFileContent,
@@ -1013,6 +1015,92 @@ const shouldRefreshPgActivityChunks = async (repositoryId) => {
   );
 };
 
+const getRecentFeedbackTrainingMemories = async ({
+  userId,
+  repositoryId = null,
+  limit = 4,
+}) => {
+  if (!userId || mongoose.connection.readyState !== 1) return [];
+
+  try {
+    const query = {
+      userId,
+      "messages.feedback": { $in: ["up", "down"] },
+      ...(repositoryId
+        ? { $or: [{ repositoryId }, { repositoryId: null }] }
+        : {}),
+    };
+    const sessions = await ChatSession.find(query)
+      .sort({ lastMessageAt: -1 })
+      .limit(8)
+      .select("repositoryId messages")
+      .lean();
+
+    const corrections = [];
+    const positives = [];
+
+    for (const session of sessions) {
+      const msgs = Array.isArray(session.messages) ? session.messages : [];
+      for (let i = msgs.length - 1; i >= 0; i -= 1) {
+        const msg = msgs[i];
+        if (msg?.role !== "assistant" || !msg.feedback) continue;
+        const prevUser = i > 0 && msgs[i - 1]?.role === "user" ? msgs[i - 1] : null;
+        const id = `mem:msg:${String(msg._id)}`;
+
+        if (msg.feedback === "down" && (msg.feedbackReport || msg.feedbackReason)) {
+          const parts = [
+            prevUser?.content ? `Question: ${prevUser.content.slice(0, 220)}` : "",
+            msg.feedbackReason ? `Issue: ${msg.feedbackReason}` : "",
+            msg.feedbackReport ? `Correction: ${msg.feedbackReport}` : "",
+            msg.content ? `Previous answer snippet: ${msg.content.slice(0, 200)}` : "",
+          ].filter(Boolean);
+          corrections.push({
+            id,
+            memoryType: "feedback_correction",
+            content: parts.join("\n"),
+          });
+        } else if (msg.feedback === "up" && msg.content) {
+          const parts = [
+            prevUser?.content ? `Question: ${prevUser.content.slice(0, 220)}` : "",
+            `Verified answer: ${msg.content.slice(0, 320)}`,
+          ].filter(Boolean);
+          positives.push({
+            id,
+            memoryType: "feedback_up",
+            content: parts.join("\n"),
+          });
+        }
+      }
+    }
+
+    return [...corrections, ...positives].slice(0, limit);
+  } catch {
+    return [];
+  }
+};
+
+const mergeUserMemories = (pgMemories = [], mongoMemories = [], limit = 4) => {
+  const seen = new Set();
+  const merged = [];
+  const ordered = [
+    ...pgMemories.filter((m) => m.memoryType === "feedback_correction"),
+    ...mongoMemories.filter((m) => m.memoryType === "feedback_correction"),
+    ...pgMemories.filter((m) => m.memoryType !== "feedback_correction"),
+    ...mongoMemories.filter((m) => m.memoryType !== "feedback_correction"),
+  ];
+
+  for (const item of ordered) {
+    if (!item?.content) continue;
+    const key = item.id || item.content.slice(0, 120);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(item);
+    if (merged.length >= limit) break;
+  }
+
+  return merged;
+};
+
 /**
  * Retrieve relevant RAG chunks for a repository question, indexing automatically if needed.
  */
@@ -1118,19 +1206,26 @@ const retrieveRagContext = async ({
     topK,
   });
 
-  let userMemories = [];
+  let pgMemories = [];
   if (usePgVector && userId && queryEmbedding) {
     try {
-      userMemories = await pgvector.searchUserMemories({
+      pgMemories = await pgvector.searchUserMemories({
         userId,
         repositoryId: repository._id,
         queryEmbedding,
         limit: 3,
       });
     } catch {
-      userMemories = [];
+      pgMemories = [];
     }
   }
+
+  const mongoMemories = await getRecentFeedbackTrainingMemories({
+    userId,
+    repositoryId: repository._id,
+    limit: 4,
+  });
+  const userMemories = mergeUserMemories(pgMemories, mongoMemories, 4);
 
   return {
     chunks: rerankedChunks,
@@ -1158,6 +1253,7 @@ module.exports = {
   countRepositoryRagChunks,
   deleteRepositoryRagChunks,
   refreshActivityChunks,
+  getRecentFeedbackTrainingMemories,
   indexRepositoryForRag,
   retrieveRagContext,
 };

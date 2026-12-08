@@ -15,6 +15,7 @@ import {
   Webhook,
 } from "lucide-react";
 
+import ThemeToggle from "../../Components/ThemeToggle/ThemeToggle";
 import "./LandingPage.css";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -220,6 +221,7 @@ function LandingPage() {
         </div>
 
         <div className="landing-nav-auth">
+          <ThemeToggle />
           <button
             type="button"
             className="landing-nav-login"

@@ -339,3 +339,43 @@
     transition: none !important;
   }
 }
+
+/* =========================================
+   LIGHT THEME TOAST OVERRIDES
+   ========================================= */
+
+[data-theme="light"] .app-toast {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow:
+    0 10px 30px rgba(15, 23, 42, 0.1),
+    0 2px 8px rgba(15, 23, 42, 0.06) !important;
+}
+
+[data-theme="light"] .app-toast [data-title] {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .app-toast [data-description] {
+  color: #475569 !important;
+}
+
+[data-theme="light"] .app-toast [data-close-button] {
+  color: #64748b !important;
+}
+
+[data-theme="light"] .app-toast [data-close-button]:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .app-toast [data-cancel] {
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .app-toast [data-cancel]:hover {
+  background: #e2e8f0 !important;
+}

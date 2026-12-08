@@ -1,6 +1,21 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { gsap } from 'gsap';
-import { Bot, History, MessageSquarePlus, RefreshCw, Send, Sparkles, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  Activity,
+  ArrowUpRight,
+  Bot,
+  Database,
+  FileCode2,
+  GitBranch,
+  History,
+  MessageSquarePlus,
+  RefreshCw,
+  Search,
+  Send,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import ChatMessage from '../../Components/ChatMessage/ChatMessage';
 import { suggestedQuestions } from '../../data/mockData';
 import {
@@ -17,8 +32,122 @@ import './AI.css';
 
 const INITIAL_MESSAGE = {
   role: 'ai',
-  text: 'Hi! Ask me anything like a normal AI chat assistant. If you ask about your repository or GitHub (files, commits, branches, PRs, issues, webhooks, or stats), I will automatically analyze the RAG index and repository statistics.',
+  text: 'Hi! Ask me anything like a normal AI chat assistant. If you ask about your repository or GitHub (files, README docs, commits, branches, PRs, issues, webhooks, or stats), I will automatically inspect the RAG index and repository statistics.',
 };
+
+const getThinkingStage = (statusLabel, hasRepo) => {
+  const lower = String(statusLabel || '').toLowerCase();
+
+  if (lower.includes('rag') || lower.includes('search')) {
+    return {
+      tag: 'Searching Repo',
+      icon: Search,
+      phrases: [
+        'Inspecting READMEs & repository docs…',
+        'Searching pgvector hybrid index…',
+        'Scanning matching code & activity chunks…',
+        'Reranking top repository matches…',
+      ],
+    };
+  }
+
+  if (lower.includes('stat') || lower.includes('commit') || lower.includes('branch')) {
+    return {
+      tag: 'Inspecting Activity',
+      icon: GitBranch,
+      phrases: [
+        'Inspecting commits & branch history…',
+        'Calculating repository & contributor metrics…',
+        'Correlating recent webhook events…',
+      ],
+    };
+  }
+
+  if (lower.includes('analyz')) {
+    return {
+      tag: 'Formulating',
+      icon: FileCode2,
+      phrases: [
+        'Inspecting retrieved repository context…',
+        'Formulating grounded answer…',
+        'Verifying cited files & stats…',
+      ],
+    };
+  }
+
+  if (lower.includes('generat')) {
+    return {
+      tag: 'Formulating',
+      icon: Sparkles,
+      phrases: [
+        'Formulating response…',
+        'Organizing clear explanation…',
+        'Polishing final details…',
+      ],
+    };
+  }
+
+  return {
+    tag: hasRepo ? 'Inspecting' : 'Thinking',
+    icon: hasRepo ? Activity : Sparkles,
+    phrases: hasRepo
+      ? [
+          'Understanding your question…',
+          'Checking repository context…',
+          'Formulating response…',
+        ]
+      : [
+          'Understanding your question…',
+          'Formulating response…',
+          'Preparing reply…',
+        ],
+  };
+};
+
+function ShiningThinkingStatus({ statusLabel, hasRepo }) {
+  const stage = getThinkingStage(statusLabel, hasRepo);
+  return <ShiningThinkingCard key={stage.tag} stage={stage} />;
+}
+
+function ShiningThinkingCard({ stage }) {
+  const [phraseIndex, setPhraseIndex] = useState(0);
+
+  useEffect(() => {
+    if (stage.phrases.length <= 1) return undefined;
+    const interval = setInterval(() => {
+      setPhraseIndex((prev) => (prev + 1) % stage.phrases.length);
+    }, 1600);
+    return () => clearInterval(interval);
+  }, [stage.phrases.length]);
+
+  const StageIcon = stage.icon;
+  const activePhrase = stage.phrases[phraseIndex % stage.phrases.length];
+
+  return (
+    <div className="chat-message chat-message--ai chat-message--thinking">
+      <div className="chat-message-avatar chat-message-avatar--thinking">
+        <Bot size={18} />
+      </div>
+      <div className="chat-message-body">
+        <div className="chat-message-author">
+          <span>AI Assistant</span>
+          <span className="ai-thinking-stage-pill">{stage.tag}</span>
+        </div>
+        <div className="ai-thinking-card" role="status" aria-live="polite">
+          <span className="ai-thinking-orb">
+            <StageIcon size={15} />
+          </span>
+          <div className="ai-thinking-text-wrap">
+            <span key={activePhrase} className="ai-thinking-shimmer">
+              {activePhrase}
+            </span>
+            <span className="ai-thinking-bar" aria-hidden="true" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function AI() {
   const containerRef = useRef(null);
@@ -189,16 +318,30 @@ function AI() {
     }
   };
 
-  const handleFeedback = async (messageId, feedback) => {
+  const handleFeedback = async (messageId, feedback, details = {}) => {
     if (!sessionId || !messageId) return;
     try {
-      await submitMessageFeedback(sessionId, messageId, feedback);
+      const saved = await submitMessageFeedback(sessionId, messageId, feedback, details);
       setMessages((prev) =>
-        prev.map((msg) => (msg.messageId === messageId ? { ...msg, feedback } : msg))
+        prev.map((msg) =>
+          msg.messageId === messageId
+            ? {
+                ...msg,
+                feedback,
+                feedbackReason: saved.feedbackReason ?? details.reason ?? null,
+                feedbackReport: saved.feedbackReport ?? details.report ?? null,
+              }
+            : msg
+        )
       );
+      if (feedback === 'up') {
+        toast.success('Marked as correct — saved to train future answers.');
+      } else {
+        toast.success('Report saved — the assistant will learn from your correction.');
+      }
       void refreshSessionsAndTelemetry();
-    } catch {
-      // Non-fatal feedback error.
+    } catch (requestError) {
+      toast.error(requestError.response?.data?.message || 'Unable to save feedback.');
     }
   };
 
@@ -308,9 +451,12 @@ function AI() {
         </div>
         {telemetry && telemetry.totalQueries > 0 && (
           <div className="ai-telemetry-badge" title="Your AI assistant usage summary">
+            <Database size={13} />
             <span>{telemetry.totalQueries} queries</span>
-            <span>· {telemetry.ragQueries} RAG</span>
-            <span>· {telemetry.avgRetrievalMs}ms retrieval</span>
+            <span className="ai-telemetry-dot">·</span>
+            <span>{telemetry.ragQueries} RAG</span>
+            <span className="ai-telemetry-dot">·</span>
+            <span>{telemetry.avgRetrievalMs}ms retrieval</span>
           </div>
         )}
       </div>
@@ -392,6 +538,10 @@ function AI() {
                 </option>
               ))}
             </select>
+            <span className={`ai-context-pill ${repositoryId ? 'is-rag' : 'is-general'}`}>
+              <span className="ai-context-dot" />
+              {repositoryId ? 'Repo RAG Ready' : 'General Chat'}
+            </span>
             {repositoryId && (
               <button
                 type="button"
@@ -442,17 +592,10 @@ function AI() {
               ))}
 
             {loading && statusLabel && (
-              <div className="chat-message chat-message--ai">
-                <div className="chat-message-avatar">
-                  <Bot size={18} />
-                </div>
-                <div className="chat-message-body">
-                  <div className="chat-message-author">AI Assistant · {statusLabel}</div>
-                  <div className="ai-typing">
-                    <span /><span /><span />
-                  </div>
-                </div>
-              </div>
+              <ShiningThinkingStatus
+                statusLabel={statusLabel}
+                hasRepo={Boolean(repositoryId)}
+              />
             )}
 
             <div ref={messagesEndRef} />
@@ -472,7 +615,8 @@ function AI() {
                     onClick={() => handleSend(q)}
                     disabled={loading}
                   >
-                    {q}
+                    <span>{q}</span>
+                    <ArrowUpRight size={13} className="ai-suggested-arrow" />
                   </button>
                 ))}
               </div>
@@ -480,17 +624,28 @@ function AI() {
           )}
 
           <div className="ai-input-area">
-            <input
-              type="text"
-              placeholder="Ask anything, or ask about this repository, commits, code, or GitHub stats..."
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              disabled={loading}
-            />
-            <button className="ai-send-btn" onClick={() => handleSend()} disabled={loading || !input.trim()}>
-              <Send size={18} />
-            </button>
+            <div className="ai-input-shell">
+              <input
+                type="text"
+                placeholder={
+                  selectedRepository
+                    ? `Ask about ${selectedRepository.fullName}, READMEs, auth, commits, or stats...`
+                    : 'Ask anything, or select a repository above to inspect code, READMEs, and GitHub stats...'
+                }
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                disabled={loading}
+              />
+              <button
+                className="ai-send-btn"
+                onClick={() => handleSend()}
+                disabled={loading || !input.trim()}
+                aria-label="Send message"
+              >
+                <Send size={17} />
+              </button>
+            </div>
           </div>
         </div>
       </div>

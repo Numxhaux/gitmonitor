@@ -16,6 +16,7 @@ import {
 import "./Auth.css";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import ThemeToggle from "../Components/ThemeToggle/ThemeToggle";
 import { register } from "../api/auth.api";
 
 function Register() {
@@ -216,9 +217,12 @@ const handleRegister = async (e) => {
             <span>GitHub Monitor</span>
           </Link>
 
-          <div className="secure-badge">
-            <span className="pulse-dot" />
-            Secure connection
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <ThemeToggle />
+            <div className="secure-badge">
+              <span className="pulse-dot" />
+              Secure connection
+            </div>
           </div>
         </div>
 

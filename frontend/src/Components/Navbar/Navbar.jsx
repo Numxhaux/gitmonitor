@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { getEvents } from "../../api/event.api";
+import ThemeToggle from "../ThemeToggle/ThemeToggle";
 import "./Navbar.css";
 
 const formatTime = (value) => {
@@ -137,6 +138,8 @@ function Navbar({
       </form>
 
       <div className="navbar-right">
+        <ThemeToggle />
+
         <div className={`navbar-connection ${monitoringCount ? "" : "navbar-connection--inactive"}`}>
           <span className="navbar-connection-dot" />
           <span className="navbar-connection-text">

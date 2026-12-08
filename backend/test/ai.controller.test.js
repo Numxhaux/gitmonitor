@@ -77,7 +77,12 @@ activityService.analyzeRepositoryActivity = (...args) =>
 activityService.chatGeneralAssistant = (...args) =>
   generalChatImplementation(...args);
 delete require.cache[require.resolve("../src/controllers/ai.controller")];
-const { chat, listAiRepositories, indexRepositoryRag } = require("../src/controllers/ai.controller");
+const {
+  chat,
+  listAiRepositories,
+  indexRepositoryRag,
+  submitMessageFeedback,
+} = require("../src/controllers/ai.controller");
 
 test.after(() => {
   Repository.find = originals.repositoryFind;
@@ -376,4 +381,72 @@ test("reports MongoDB connection failures distinctly", async () => {
 
   assert.equal(response.statusCode, 503);
   assert.match(response.body.message, /MongoDB is unavailable/);
+});
+
+test("submitMessageFeedback stores positive confirmation and negative report details for AI training", async (t) => {
+  const ChatSession = require("../src/models/ChatSession.model");
+  const origFindOneAndUpdate = ChatSession.findOneAndUpdate;
+  const capturedUpdates = [];
+
+  ChatSession.findOneAndUpdate = async (_filter, update) => {
+    capturedUpdates.push(update);
+    return {
+      _id: "65f000000000000000000789",
+      repositoryId: "65f000000000000000000123",
+      messages: [
+        { _id: "65f000000000000000000701", role: "user", content: "How does auth work?" },
+        { _id: "65f000000000000000000702", role: "assistant", content: "Auth uses JWT." },
+      ],
+    };
+  };
+
+  t.after(() => {
+    ChatSession.findOneAndUpdate = origFindOneAndUpdate;
+  });
+
+  const upResponse = createResponse();
+  await submitMessageFeedback(
+    {
+      user: { user_id: "65f000000000000000000001" },
+      params: {
+        sessionId: "65f000000000000000000789",
+        messageId: "65f000000000000000000702",
+      },
+      body: { feedback: "up" },
+    },
+    upResponse
+  );
+
+  assert.equal(upResponse.statusCode, 200);
+  assert.equal(upResponse.body.feedback, "up");
+  assert.equal(upResponse.body.trained, true);
+  assert.equal(capturedUpdates[0].$set["messages.$.feedback"], "up");
+
+  const downResponse = createResponse();
+  await submitMessageFeedback(
+    {
+      user: { user_id: "65f000000000000000000001" },
+      params: {
+        sessionId: "65f000000000000000000789",
+        messageId: "65f000000000000000000702",
+      },
+      body: {
+        feedback: "down",
+        reason: "Missed README / code",
+        report: "Should also explain GitHub OAuth flow.",
+      },
+    },
+    downResponse
+  );
+
+  assert.equal(downResponse.statusCode, 200);
+  assert.equal(downResponse.body.feedback, "down");
+  assert.equal(downResponse.body.feedbackReason, "Missed README / code");
+  assert.equal(downResponse.body.feedbackReport, "Should also explain GitHub OAuth flow.");
+  assert.equal(downResponse.body.trained, true);
+  assert.equal(capturedUpdates[1].$set["messages.$.feedbackReason"], "Missed README / code");
+  assert.equal(
+    capturedUpdates[1].$set["messages.$.feedbackReport"],
+    "Should also explain GitHub OAuth flow."
+  );
 });

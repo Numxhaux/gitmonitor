@@ -68,6 +68,18 @@ const aiTelemetrySchema = new mongoose.Schema(
       enum: ["up", "down"],
       default: undefined,
     },
+    feedbackReason: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: undefined,
+    },
+    feedbackReport: {
+      type: String,
+      trim: true,
+      maxlength: 600,
+      default: undefined,
+    },
   },
   {
     timestamps: true,

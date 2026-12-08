@@ -17,8 +17,12 @@ const getChatSession = (sessionId) => get(`/ai/sessions/${sessionId}`);
 
 const deleteChatSession = (sessionId) => del(`/ai/sessions/${sessionId}`);
 
-const submitMessageFeedback = (sessionId, messageId, feedback) =>
-  post(`/ai/sessions/${sessionId}/messages/${messageId}/feedback`, { feedback });
+const submitMessageFeedback = (sessionId, messageId, feedback, details = {}) =>
+  post(`/ai/sessions/${sessionId}/messages/${messageId}/feedback`, {
+    feedback,
+    ...(details?.reason ? { reason: details.reason } : {}),
+    ...(details?.report ? { report: details.report } : {}),
+  });
 
 const getAiTelemetry = () => get("/ai/telemetry");
 
@@ -74,48 +78,62 @@ const askAiStream = async ({
   const decoder = new TextDecoder();
   let buffer = "";
   let donePayload = null;
-  let currentEvent = "message";
+
+  const processBlock = (block) => {
+    const lines = block.split(/\r?\n/);
+    let eventType = "message";
+    const dataLines = [];
+
+    for (const line of lines) {
+      if (line.startsWith("event:")) {
+        eventType = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+
+    if (!dataLines.length) return;
+    let parsed;
+    try {
+      parsed = JSON.parse(dataLines.join("\n"));
+    } catch {
+      return;
+    }
+
+    if (eventType === "status" && parsed.status) {
+      onStatus?.(parsed.status);
+    } else if (eventType === "delta" && typeof parsed.delta === "string") {
+      onDelta?.(parsed.delta);
+    } else if (eventType === "error") {
+      throw new Error(parsed.message || "Streaming error occurred.");
+    } else if (eventType === "done") {
+      donePayload = parsed;
+    }
+  };
 
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      buffer += decoder.decode();
+      break;
+    }
     buffer += decoder.decode(value, { stream: true });
 
-    const parts = buffer.split("\n\n");
+    const parts = buffer.split(/\r\n\r\n|\n\n|\r\r/);
     buffer = parts.pop() || "";
 
     for (const block of parts) {
-      const lines = block.split(/\r?\n/);
-      let eventType = currentEvent;
-      const dataLines = [];
-
-      for (const line of lines) {
-        if (line.startsWith("event:")) {
-          eventType = line.slice(6).trim();
-        } else if (line.startsWith("data:")) {
-          dataLines.push(line.slice(5).trim());
-        }
-      }
-
-      if (!dataLines.length) continue;
-      let parsed;
-      try {
-        parsed = JSON.parse(dataLines.join("\n"));
-      } catch {
-        continue;
-      }
-
-      if (eventType === "status" && parsed.status) {
-        onStatus?.(parsed.status);
-      } else if (eventType === "delta" && typeof parsed.delta === "string") {
-        onDelta?.(parsed.delta);
-      } else if (eventType === "error") {
-        throw new Error(parsed.message || "Streaming error occurred.");
-      } else if (eventType === "done") {
-        donePayload = parsed;
-      }
-      currentEvent = "message";
+      processBlock(block);
     }
+  }
+
+  const remainingBlocks = buffer.split(/\r\n\r\n|\n\n|\r\r/);
+  buffer = remainingBlocks.pop() || "";
+  for (const block of remainingBlocks) {
+    processBlock(block);
+  }
+  if (buffer.trim()) {
+    processBlock(buffer);
   }
 
   if (!donePayload) {

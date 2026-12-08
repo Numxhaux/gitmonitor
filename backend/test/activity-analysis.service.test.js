@@ -462,3 +462,36 @@ test("never exposes NVIDIA unavailable message when non-stats question falls bac
   assert.match(result.answer, /Not sufficient knowledge from your repository/i);
   assert.doesNotMatch(result.answer, /NVIDIA/i);
 });
+
+test("passes user feedback training corrections and verified examples into repository analysis", async () => {
+  Event.aggregate = async () => [];
+  Commit.aggregate = async () => [];
+  Branch.aggregate = async () => [];
+  BranchCommit.aggregate = async () => [{ uniqueCommits: [], contributors: [] }];
+
+  let capturedPayload = null;
+  axios.post = async (_url, payload) => {
+    capturedPayload = payload;
+    return { data: { choices: [{ message: { content: "Auth uses JWT and GitHub OAuth." } }] } };
+  };
+  process.env.NVIDIA_API_KEY = "test-nvidia-api-key";
+
+  const result = await analyzeRepositoryActivity({
+    repositoryId: "65f000000000000000000123",
+    question: "How does auth work?",
+    branchSyncStatus: "completed",
+    ragChunks: [{ sourceType: "file", path: "README.md", content: "Auth uses JWT and GitHub OAuth." }],
+    userMemories: [
+      { memoryType: "feedback_up", content: "Confirmed helpful setup answer." },
+      { memoryType: "feedback_correction", content: "Include GitHub OAuth callback details." },
+    ],
+    now: new Date("2026-12-07T12:00:00.000Z"),
+  });
+
+  const userMsg = capturedPayload.messages.find((m) => m.role === "user").content;
+  assert.equal(result.answer, "Auth uses JWT and GitHub OAuth.");
+  assert.match(userMsg, /userFeedbackTraining/);
+  assert.match(userMsg, /verified_correct/);
+  assert.match(userMsg, /user_correction/);
+  assert.match(userMsg, /Include GitHub OAuth callback details/);
+});

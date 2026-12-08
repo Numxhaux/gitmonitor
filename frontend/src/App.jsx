@@ -1,6 +1,8 @@
 import { Navigate, Routes, Route } from "react-router-dom";
 import { Toaster } from "sonner";
 
+import { ThemeProvider } from "./context/ThemeProvider";
+import { useTheme } from "./context/themeContext";
 import LandingPage from "./Pages/LandingPage/LandingPage";
 import AppLayout from "./Components/Layout/Applayout";
 import Login from "./auth/Login";
@@ -15,12 +17,14 @@ function RequireAuth({ children }) {
     : <Navigate to="/login" replace />;
 }
 
-function App() {
+function AppShell() {
+  const { theme } = useTheme();
+
   return (
     <>
       <Toaster
         position="top-right"
-        theme="dark"
+        theme={theme}
         closeButton
         toastOptions={{
           duration: 3000,
@@ -46,6 +50,14 @@ function App() {
         />
       </Routes>
     </>
+  );
+}
+
+function App() {
+  return (
+    <ThemeProvider>
+      <AppShell />
+    </ThemeProvider>
   );
 }
 
