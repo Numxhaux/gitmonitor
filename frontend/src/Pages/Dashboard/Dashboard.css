@@ -292,7 +292,7 @@
 /* Statistics */
 .dash-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: var(--space-4);
 }
 
@@ -333,6 +333,25 @@
 
 .dash-panel-link:hover {
   color: var(--accent-hover);
+}
+
+.dash-activity-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dash-activity-category {
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.dash-activity-category:focus {
+  border-color: var(--accent);
 }
 
 /* Activity List */
@@ -451,6 +470,15 @@
     align-items: flex-start;
   }
   .dash-repo-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .dash-panel-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .dash-activity-controls {
     width: 100%;
     justify-content: space-between;
   }

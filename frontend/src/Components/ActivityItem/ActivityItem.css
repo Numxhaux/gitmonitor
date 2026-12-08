@@ -12,6 +12,14 @@
   background: var(--bg-surface-2);
 }
 
+.activity-item--sub {
+  background: var(--bg-surface-2);
+}
+
+.activity-item--sub .activity-item-message {
+  color: var(--text-secondary);
+}
+
 .activity-item-icon {
   width: 32px;
   height: 32px;
@@ -43,6 +51,25 @@
   align-items: center;
   gap: var(--space-4);
   flex-wrap: wrap;
+}
+
+.activity-item-category {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.activity-item-category--main {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+.activity-item-category--sub {
+  background: var(--bg-surface);
+  color: var(--text-muted);
 }
 
 .activity-item-user {

@@ -21,13 +21,16 @@ function ActivityItem({ activity }) {
   const StatusIcon = status.icon;
 
   return (
-    <div className="activity-item">
+    <div className={`activity-item ${activity.category === 'sub' ? 'activity-item--sub' : ''}`}>
       <div className={`activity-item-icon activity-item-icon--${type.color}`}>
         <TypeIcon size={16} />
       </div>
       <div className="activity-item-body">
         <p className="activity-item-message">{activity.message}</p>
         <div className="activity-item-meta">
+          <span className={`activity-item-category activity-item-category--${activity.category || 'main'}`}>
+            {activity.category === 'sub' ? 'Sub-event' : 'Main'}
+          </span>
           <span className="activity-item-user">
             <span className="activity-item-avatar">{activity.avatar}</span>
             {activity.user}

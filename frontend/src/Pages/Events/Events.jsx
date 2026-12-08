@@ -41,8 +41,11 @@ function Events({ selectedRepositoryId }) {
   const detailRequestRef = useRef(0);
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get("search") || "";
+  const [categoryFilter, setCategoryFilter] = useState("main");
   const [typeFilter, setTypeFilter] = useState("all");
   const [eventTypeOptions, setEventTypeOptions] = useState(defaultEventTypes);
+  const [actionFilter, setActionFilter] = useState("all");
+  const [actionOptions, setActionOptions] = useState([]);
   const [branchFilter, setBranchFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
   const [events, setEvents] = useState([]);
@@ -59,7 +62,9 @@ function Events({ selectedRepositoryId }) {
     page,
     limit: pagination.limit,
     repositoryId: selectedRepositoryId || undefined,
+    category: categoryFilter,
     type: typeFilter,
+    actionFilter: actionFilter === "all" ? undefined : actionFilter,
     branch: branchFilter,
     actor: userFilter,
     search: search.trim() || undefined,
@@ -75,6 +80,7 @@ function Events({ selectedRepositoryId }) {
         if (active) {
           setBranches(["all", ...response.branches]);
           setUsers(["all", ...response.users]);
+          setActionOptions(response.actions || []);
           const availableTypes = [...new Set([
             "push",
             "pull_request",
@@ -90,6 +96,7 @@ function Events({ selectedRepositoryId }) {
           ]);
           setBranchFilter("all");
           setTypeFilter("all");
+          setActionFilter("all");
           setUserFilter("all");
           setPage(1);
         }
@@ -153,6 +160,18 @@ function Events({ selectedRepositoryId }) {
     setPage(1);
   };
 
+  const updateTypeFilter = (value) => {
+    setTypeFilter(value);
+    setActionFilter("all");
+    setPage(1);
+  };
+
+  const updateActionFilter = (value) => {
+    setActionFilter(value);
+    if (value !== "all") setCategoryFilter("all");
+    setPage(1);
+  };
+
   const handleSearch = (value) => {
     setPage(1);
     const next = new URLSearchParams(searchParams);
@@ -209,12 +228,31 @@ function Events({ selectedRepositoryId }) {
           )}
         </div>
 
+        <div className="events-category-filter" role="group" aria-label="Filter by event category">
+          {[
+            { value: "main", label: "Main Events" },
+            { value: "all", label: "All Events" },
+            { value: "sub", label: "Sub-events" },
+          ].map((category) => (
+            <button
+              key={category.value}
+              className={`events-filter-btn ${categoryFilter === category.value ? "events-filter-btn--active" : ""}`}
+              onClick={() => updateFilter(setCategoryFilter, category.value)}
+            >
+              {category.label}
+            </button>
+          ))}
+          <span className="events-category-help">
+            Labels, edits, comments, and reviews are sub-events.
+          </span>
+        </div>
+
         <div className="events-filter-group">
           {eventTypeOptions.map((type) => (
             <button
               key={type.value}
               className={`events-filter-btn ${typeFilter === type.value ? "events-filter-btn--active" : ""}`}
-              onClick={() => updateFilter(setTypeFilter, type.value)}
+              onClick={() => updateTypeFilter(type.value)}
             >
               {type.label}
             </button>
@@ -222,6 +260,16 @@ function Events({ selectedRepositoryId }) {
         </div>
 
         <div className="events-selects">
+          <select
+            value={actionFilter}
+            onChange={(event) => updateActionFilter(event.target.value)}
+            aria-label="Filter by event action"
+          >
+            <option value="all">All Actions</option>
+            {actionOptions.map((action) => (
+              <option key={action.value} value={action.value}>{action.label}</option>
+            ))}
+          </select>
           <select value={branchFilter} onChange={(event) => updateFilter(setBranchFilter, event.target.value)}>
             {branches.map((branch) => (
               <option key={branch} value={branch}>{branch === "all" ? "All Branches" : branch}</option>
@@ -235,7 +283,7 @@ function Events({ selectedRepositoryId }) {
         </div>
       </div>
 
-      <div className="events-table glass">
+      <div className="events-table glass" aria-busy={loading}>
         <div className="events-table-header">
           <span>Event</span>
           <span>User</span>
@@ -245,7 +293,27 @@ function Events({ selectedRepositoryId }) {
           <span>Status</span>
         </div>
         {loading ? (
-          <div className="events-empty">Loading events…</div>
+          <div className="events-skeleton" role="status" aria-live="polite">
+            <span className="events-skeleton-announcement">Loading events…</span>
+            <div className="events-skeleton-rows" aria-hidden="true">
+              {Array.from({ length: 6 }, (_, index) => (
+                <div className="events-skeleton-row" key={index}>
+                  <span className="events-skeleton-cell events-skeleton-event">
+                    <span className="events-skeleton-block events-skeleton-icon" />
+                    <span className="events-skeleton-block events-skeleton-line events-skeleton-line--event" />
+                  </span>
+                  <span className="events-skeleton-cell events-skeleton-user">
+                    <span className="events-skeleton-block events-skeleton-avatar" />
+                    <span className="events-skeleton-block events-skeleton-line events-skeleton-line--user" />
+                  </span>
+                  <span className="events-skeleton-block events-skeleton-line events-skeleton-line--repository" />
+                  <span className="events-skeleton-block events-skeleton-line events-skeleton-line--branch" />
+                  <span className="events-skeleton-block events-skeleton-line events-skeleton-line--time" />
+                  <span className="events-skeleton-block events-skeleton-state" />
+                </div>
+              ))}
+            </div>
+          </div>
         ) : error ? (
           <div className="events-empty events-error" role="alert">
             <p>{error}</p>
@@ -263,14 +331,17 @@ function Events({ selectedRepositoryId }) {
               <button
                 type="button"
                 key={event.id}
-                className="events-row"
+                className={`events-row ${event.category === "sub" ? "events-row--sub" : ""}`}
                 onClick={() => openEvent(event)}
               >
                 <span className="events-row-event">
                   <span className={`events-row-icon events-row-icon--${event.type === "push" ? "blue" : event.type === "pull_request" ? "purple" : "warning"}`}>
                     <Icon size={14} />
                   </span>
-                  {getEventTypeLabel(event.type)}
+                  {event.activityLabel || getEventTypeLabel(event.type)}
+                  <span className={`events-row-category events-row-category--${event.category || "main"}`}>
+                    {event.category === "sub" ? "Sub-event" : "Main"}
+                  </span>
                 </span>
                 <span className="events-row-user">
                   <span className="events-row-avatar">{event.avatar}</span>

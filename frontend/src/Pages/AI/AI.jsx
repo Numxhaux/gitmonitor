@@ -37,6 +37,7 @@ function AI() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loadingRepositories, setLoadingRepositories] = useState(true);
+  const showSuggestions = messages.length <= 1;
 
   const refreshSessionsAndTelemetry = useCallback(async () => {
     try {
@@ -91,10 +92,33 @@ function AI() {
       };
 
       animateIfPresent('.ai-page-header', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out' });
-      animateIfPresent('.ai-suggested-chip', { opacity: 0, y: 15, duration: 0.4, stagger: 0.06, delay: 0.1, ease: 'power2.out' });
     }, containerRef);
     return () => ctx.revert();
   }, []);
+
+  useEffect(() => {
+    if (!showSuggestions || !containerRef.current) return undefined;
+
+    const ctx = gsap.context(() => {
+      const chips = gsap.utils.toArray('.ai-suggested-chip', containerRef.current);
+      if (chips.length) {
+        gsap.fromTo(
+          chips,
+          { opacity: 0, y: 15 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.4,
+            stagger: 0.06,
+            delay: 0.1,
+            ease: 'power2.out',
+            clearProps: 'transform,opacity',
+          }
+        );
+      }
+    }, containerRef);
+    return () => ctx.revert();
+  }, [showSuggestions]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -434,7 +458,7 @@ function AI() {
             <div ref={messagesEndRef} />
           </div>
 
-          {messages.length <= 1 && (
+          {showSuggestions && (
             <div className="ai-suggested">
               <div className="ai-suggested-label">
                 <Sparkles size={14} />

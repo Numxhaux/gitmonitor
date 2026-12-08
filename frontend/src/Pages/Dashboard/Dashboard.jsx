@@ -10,6 +10,7 @@ import {
   TrendingUp,
   ChevronRight,
   Plus,
+  Tag,
 } from "lucide-react";
 import StatCard from "../../Components/StatCard/StatCard";
 import ActivityItem from "../../Components/ActivityItem/ActivityItem";
@@ -53,7 +54,7 @@ function DashboardSkeleton() {
       </div>
 
       <div className="dash-stats" aria-hidden="true">
-        {["events", "pushes", "pull-requests", "issues"].map((item) => (
+        {["events", "main-events", "sub-events", "pushes", "pull-requests", "issues"].map((item) => (
           <div className="stat-card dashboard-skeleton-stat" key={item}>
             <span className="dashboard-skeleton-block dashboard-skeleton-stat-icon" />
             <span className="dashboard-skeleton-stat-copy">
@@ -112,16 +113,18 @@ function Dashboard({
 }) {
   const containerRef = useRef(null);
   const [dashboard, setDashboard] = useState(null);
+  const [activityCategory, setActivityCategory] = useState("main");
   const [error, setError] = useState("");
   const [loadedKey, setLoadedKey] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
-  const requestKey = JSON.stringify([selectedRepositoryId || "", refreshKey]);
+  const requestKey = JSON.stringify([selectedRepositoryId || "", activityCategory, refreshKey]);
   const loading = loadedKey !== requestKey;
 
   useEffect(() => {
     let active = true;
     getDashboard({
       repositoryId: selectedRepositoryId || undefined,
+      category: activityCategory,
     })
       .then((response) => {
         if (active) {
@@ -140,7 +143,7 @@ function Dashboard({
     return () => {
       active = false;
     };
-  }, [requestKey, selectedRepositoryId]);
+  }, [requestKey, selectedRepositoryId, activityCategory]);
 
   useEffect(() => {
     if (loading || error || !dashboard || !containerRef.current) return undefined;
@@ -176,6 +179,8 @@ function Dashboard({
 
   const stats = dashboard?.stats || {
     totalEvents: 0,
+    mainEvents: 0,
+    subEvents: 0,
     pushes: 0,
     pullRequests: 0,
     issues: 0,
@@ -236,7 +241,7 @@ function Dashboard({
         </div>
       </div>
 
-      {dashboard?.recentActivity?.length === 0 && (
+      {stats.totalEvents === 0 && (
         <div className="dashboard-empty glass">
           <p>
             {activeRepositories
@@ -251,6 +256,8 @@ function Dashboard({
 
       <div className="dash-stats">
         <StatCard icon={Activity} label="Total Events" value={stats.totalEvents} accent="blue" />
+        <StatCard icon={Activity} label="Main Events" value={stats.mainEvents} accent="green" />
+        <StatCard icon={Tag} label="Sub-events" value={stats.subEvents} accent="warning" />
         <StatCard icon={GitCommit} label="Pushes" value={stats.pushes} accent="green" />
         <StatCard icon={GitPullRequest} label="Pull Requests" value={stats.pullRequests} accent="purple" />
         <StatCard icon={CircleDot} label="Issues" value={stats.issues} accent="warning" />
@@ -260,9 +267,21 @@ function Dashboard({
         <div className="dash-activity-panel glass">
           <div className="dash-panel-header">
             <h3 className="dash-panel-title"><Activity size={18} /> Recent Activity</h3>
-            <button className="dash-panel-link" onClick={() => onNavigate("events")}>
-              View all <ChevronRight size={14} />
-            </button>
+            <div className="dash-activity-controls">
+              <select
+                className="dash-activity-category"
+                value={activityCategory}
+                onChange={(event) => setActivityCategory(event.target.value)}
+                aria-label="Filter dashboard activity"
+              >
+                <option value="main">Main events</option>
+                <option value="all">All events</option>
+                <option value="sub">Sub-events</option>
+              </select>
+              <button className="dash-panel-link" onClick={() => onNavigate("events")}>
+                View all <ChevronRight size={14} />
+              </button>
+            </div>
           </div>
           <div className="dash-activity-list">
             {recentActivity.length ? recentActivity.map((item) => (
@@ -270,7 +289,11 @@ function Dashboard({
                 <ActivityItem activity={{ ...item, timestamp: relativeTime(item.timestamp) }} />
               </div>
             )) : (
-              <p className="dashboard-panel-empty">Activity will appear here after GitHub sends an event.</p>
+              <p className="dashboard-panel-empty">
+                {stats.totalEvents === 0
+                  ? "Activity will appear here after GitHub sends an event."
+                  : `No ${activityCategory === "sub" ? "sub-events" : "main events"} yet. Try another activity filter.`}
+              </p>
             )}
           </div>
         </div>

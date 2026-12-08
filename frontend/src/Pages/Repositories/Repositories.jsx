@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState } from "react";
 import { gsap } from "gsap";
-import { Plus, X, GitFork as Github, GitBranch, RefreshCw } from "lucide-react";
+import { Plus, X, GitFork as Github, GitBranch, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import RepositoryCard from "../../Components/RepositoryCard/RepositoryCard";
 import {
@@ -24,12 +24,16 @@ function Repositories({
   const [showAdd, setShowAdd] = useState(false);
   const [availableRepositories, setAvailableRepositories] = useState([]);
   const [selectedGithubId, setSelectedGithubId] = useState("");
+  const [repositorySearch, setRepositorySearch] = useState("");
   const [manualFullName, setManualFullName] = useState("");
   const [loadingAvailable, setLoadingAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const hasAnimatedRef = useRef(false);
+  const filteredRepositories = availableRepositories.filter((repository) =>
+    repository.fullName.toLowerCase().includes(repositorySearch.trim().toLowerCase())
+  );
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
@@ -61,6 +65,7 @@ function Repositories({
   const openAddDialog = async () => {
     setShowAdd(true);
     setError("");
+    setRepositorySearch("");
     setLoadingAvailable(true);
     try {
       const response = await getAvailableRepositories();
@@ -84,6 +89,7 @@ function Repositories({
     if (saving) return;
     setShowAdd(false);
     setManualFullName("");
+    setRepositorySearch("");
     setError("");
   };
 
@@ -258,31 +264,66 @@ function Repositories({
               )}
 
               <div className="repos-modal-field">
-                <label htmlFor="available-repository">GitHub repository</label>
+                <label htmlFor="repository-search">Search GitHub repositories</label>
                 {loadingAvailable ? (
                   <p className="repos-modal-loading"><RefreshCw size={15} /> Loading GitHub repositories…</p>
                 ) : (
-                  <select
-                    id="available-repository"
-                    className="repos-modal-repository-select"
-                    value={selectedGithubId}
-                    onChange={(event) => setSelectedGithubId(event.target.value)}
-                    disabled={!availableRepositories.length || !user?.githubId || Boolean(manualFullName.trim())}
-                  >
-                    {availableRepositories.length ? (
-                      availableRepositories.map((repository) => (
-                        <option key={repository.githubId} value={repository.githubId}>
-                          {repository.fullName} ({repository.visibility}
-                          {repository.fork ? ", fork" : ""}
-                          {repository.canAdmin === false ? ", read-only" : ""})
-                        </option>
-                      ))
-                    ) : (
-                      <option value="">
-                        {user?.githubId ? "No unconnected repositories found" : "Connect GitHub to continue"}
-                      </option>
-                    )}
-                  </select>
+                  <>
+                    <div className="repos-modal-search">
+                      <Search size={16} aria-hidden="true" />
+                      <input
+                        id="repository-search"
+                        type="search"
+                        placeholder="Search by owner or repository name"
+                        value={repositorySearch}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") event.preventDefault();
+                        }}
+                        onChange={(event) => {
+                          setRepositorySearch(event.target.value);
+                          setSelectedGithubId("");
+                        }}
+                        disabled={!availableRepositories.length || !user?.githubId || Boolean(manualFullName.trim())}
+                      />
+                    </div>
+                    <div
+                      className="repos-modal-repository-list"
+                      role="radiogroup"
+                      aria-label="GitHub repositories"
+                      aria-live="polite"
+                    >
+                      {filteredRepositories.length ? (
+                        filteredRepositories.map((repository) => (
+                          <label className="repos-modal-repository-option" key={repository.githubId}>
+                            <input
+                              type="radio"
+                              name="available-repository"
+                              value={repository.githubId}
+                              checked={selectedGithubId === String(repository.githubId)}
+                              onChange={(event) => setSelectedGithubId(event.target.value)}
+                              disabled={!user?.githubId || Boolean(manualFullName.trim())}
+                            />
+                            <span>
+                              <span className="repos-modal-repository-name">{repository.fullName}</span>
+                              <span className="repos-modal-repository-meta">
+                                {repository.visibility}
+                                {repository.fork ? ", fork" : ""}
+                                {repository.canAdmin === false ? ", read-only" : ""}
+                              </span>
+                            </span>
+                          </label>
+                        ))
+                      ) : (
+                        <p className="repos-modal-no-results">
+                          {availableRepositories.length
+                            ? "No repositories match your search."
+                            : user?.githubId
+                              ? "No unconnected repositories found."
+                              : "Connect GitHub to continue."}
+                        </p>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -294,7 +335,10 @@ function Repositories({
                   className="repos-modal-repository-select"
                   placeholder="e.g. your-username/forked-private-repo"
                   value={manualFullName}
-                  onChange={(event) => setManualFullName(event.target.value)}
+                  onChange={(event) => {
+                    setManualFullName(event.target.value);
+                    if (event.target.value.trim()) setSelectedGithubId("");
+                  }}
                   disabled={!user?.githubId || saving}
                 />
                 <p className="repos-modal-hint">

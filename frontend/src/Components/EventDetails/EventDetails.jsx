@@ -97,7 +97,7 @@ function EventDetails({ event, onClose }) {
               <TypeIcon size={18} />
             </div>
             <div>
-              <h2 className="event-details-heading">{type.label}</h2>
+              <h2 className="event-details-heading">{event.activityLabel || type.label}</h2>
               <span className="event-details-id">{event.id}</span>
             </div>
           </div>
@@ -160,7 +160,7 @@ function EventDetails({ event, onClose }) {
             <div className="event-details-section">
               <h3 className="event-details-section-title">
                 {event.type === 'issue' ? 'Issue' : 'Pull request'} #{event.number}
-                {event.action || event.state ? ` · ${event.action || event.state}` : ''}
+                {event.actionLabel || event.state ? ` · ${event.actionLabel || event.state}` : ''}
               </h3>
               {event.title && <p className="event-details-info-value">{event.title}</p>}
               {event.url && (

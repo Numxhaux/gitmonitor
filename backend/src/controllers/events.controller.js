@@ -6,6 +6,86 @@ const GitHubActor = require("../models/GitHubActor.model");
 const Commit = require("../models/Commit.model");
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const MAIN_EVENT_ACTIONS = [
+  "opened",
+  "assigned",
+  "unassigned",
+  "closed",
+  "reopened",
+  "transferred",
+  "deleted",
+  "converted_to_draft",
+  "ready_for_review",
+];
+const SUB_EVENT_TYPES = [
+  "issue_comment",
+  "pull_request_review",
+  "pull_request_review_comment",
+  "commit_comment",
+  "check_run",
+  "check_suite",
+  "workflow_run",
+  "workflow_job",
+  "status",
+  "deployment_status",
+];
+
+const getEventTypeLabel = (eventType) => {
+  const labels = {
+    issues: "Issue",
+    pull_request: "Pull request",
+  };
+  return labels[eventType]
+    || eventType.replace(/[_-]/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+};
+
+const getActionLabel = (eventType, action) => {
+  if (!action) return "";
+  if (eventType === "issues" && action === "opened") return "created";
+  if (eventType === "issues" && action === "edited") return "updated";
+  return action.replace(/_/g, " ");
+};
+
+const getActivityLabel = (eventType, action) => {
+  const typeLabel = getEventTypeLabel(eventType);
+  const actionLabel = getActionLabel(eventType, action);
+  return actionLabel ? `${typeLabel} ${actionLabel}` : typeLabel;
+};
+
+const getEventCategory = (event) => {
+  if (["issues", "pull_request"].includes(event.eventType)) {
+    return MAIN_EVENT_ACTIONS.includes(event.action) ? "main" : "sub";
+  }
+  return SUB_EVENT_TYPES.includes(event.eventType) ? "sub" : "main";
+};
+
+const getCategoryFilter = (category) => {
+  if (category === "sub") {
+    return {
+      $or: [
+        { eventType: { $in: SUB_EVENT_TYPES } },
+        {
+          eventType: { $in: ["issues", "pull_request"] },
+          action: { $nin: MAIN_EVENT_ACTIONS },
+        },
+      ],
+    };
+  }
+  return {
+    $and: [
+      { eventType: { $nin: SUB_EVENT_TYPES } },
+      {
+        $or: [
+          { eventType: { $nin: ["issues", "pull_request"] } },
+          {
+            eventType: { $in: ["issues", "pull_request"] },
+            action: { $in: MAIN_EVENT_ACTIONS },
+          },
+        ],
+      },
+    ],
+  };
+};
 
 const getOwnedRepositoryIds = async (userId, repositoryId) => {
   const filter = { userId };
@@ -37,7 +117,7 @@ const buildEventMessage = (event) => {
   if (event.eventType === "pull_request" || event.eventType === "issues") {
     const label = event.eventType === "pull_request" ? "pull request" : "issue";
     const number = event.number ? ` #${event.number}` : "";
-    const action = event.action ? ` ${event.action.replace(/_/g, " ")}` : " updated";
+    const action = event.action ? ` ${getActionLabel(event.eventType, event.action)}` : " updated";
     const title = event.title ? `: ${event.title}` : "";
     return `${actor}${action} ${label}${number}${title}`;
   }
@@ -64,6 +144,9 @@ const serializeEvent = (event) => ({
   ...event,
   id: event._id,
   type: event.eventType === "issues" ? "issue" : event.eventType,
+  actionLabel: getActionLabel(event.eventType, event.action),
+  activityLabel: getActivityLabel(event.eventType, event.action),
+  category: getEventCategory(event),
   repository: event.repositoryId?.fullName || event.repositoryId?.name || "",
   user: event.actorId?.username || "Unknown actor",
   avatar: event.actorId?.username?.charAt(0).toUpperCase() || "?",
@@ -95,13 +178,43 @@ const getEvents = async (req, res) => {
       }
       filter.eventType = eventType;
     }
+    if (req.query.actionFilter && req.query.actionFilter !== "all") {
+      if (typeof req.query.actionFilter !== "string") {
+        return res.status(400).json({ message: "Unsupported event action" });
+      }
+      const [actionEventType, action, ...extra] = req.query.actionFilter.split(":");
+      if (
+        extra.length > 0
+        ||
+        !/^[a-z][a-z0-9_]*$/.test(actionEventType || "")
+        || !/^[a-z][a-z0-9_]*$/.test(action || "")
+      ) {
+        return res.status(400).json({ message: "Unsupported event action" });
+      }
+      filter.$and = [
+        ...(filter.$and || []),
+        { eventType: actionEventType, action },
+      ];
+    }
+    if (req.query.category && req.query.category !== "all") {
+      if (!["main", "sub"].includes(req.query.category)) {
+        return res.status(400).json({ message: "Unsupported event category" });
+      }
+      filter.$and = [
+        ...(filter.$and || []),
+        getCategoryFilter(req.query.category),
+      ];
+    }
     if (req.query.branch && req.query.branch !== "all") {
-      filter.$and = [{
-        $or: [
-          { branch: req.query.branch },
-          { baseBranch: req.query.branch },
-        ],
-      }];
+      filter.$and = [
+        ...(filter.$and || []),
+        {
+          $or: [
+            { branch: req.query.branch },
+            { baseBranch: req.query.branch },
+          ],
+        },
+      ];
     }
     if (req.query.actor && req.query.actor !== "all") {
       const actorIds = await GitHubActor.find({
@@ -178,7 +291,7 @@ const getEventFilters = async (req, res) => {
       req.query.repositoryId
     );
     const repositoryFilter = { repositoryId: { $in: repositoryIds } };
-    const [branches, baseBranches, storedBranches, eventTypes, actorIds] = await Promise.all([
+    const [branches, baseBranches, storedBranches, eventTypes, actorIds, actionPairs] = await Promise.all([
       Event.distinct("branch", repositoryFilter),
       Event.distinct("baseBranch", repositoryFilter),
       Branch.distinct("name", { repositoryId: { $in: repositoryIds } }),
@@ -187,6 +300,16 @@ const getEventFilters = async (req, res) => {
         ...repositoryFilter,
         actorId: { $exists: true },
       }),
+      Event.aggregate([
+        {
+          $match: {
+            ...repositoryFilter,
+            action: { $type: "string", $ne: "" },
+          },
+        },
+        { $group: { _id: { eventType: "$eventType", action: "$action" } } },
+        { $sort: { "_id.eventType": 1, "_id.action": 1 } },
+      ]),
     ]);
     const uniqueBranches = [...new Set([...branches, ...baseBranches, ...storedBranches])]
       .filter((branch) => typeof branch === "string" && branch.trim())
@@ -198,6 +321,10 @@ const getEventFilters = async (req, res) => {
     return res.status(200).json({
       branches: uniqueBranches,
       eventTypes: eventTypes.filter((eventType) => typeof eventType === "string").sort(),
+      actions: actionPairs.map(({ _id: { eventType, action } }) => ({
+        value: `${eventType}:${action}`,
+        label: getActivityLabel(eventType, action),
+      })),
       users: users.filter((username) => typeof username === "string").sort(),
     });
   } catch (error) {
@@ -253,11 +380,18 @@ const getEvent = async (req, res) => {
 
 const getDashboard = async (req, res) => {
   try {
+    const category = req.query.category || "main";
+    if (!["main", "sub", "all"].includes(category)) {
+      return res.status(400).json({ message: "Unsupported event category" });
+    }
     const repositoryIds = await getOwnedRepositoryIds(
       req.user.user_id,
       req.query.repositoryId
     );
     const match = { repositoryId: { $in: repositoryIds } };
+    const recentMatch = category === "all"
+      ? match
+      : { $and: [match, getCategoryFilter(category)] };
     const weekStart = new Date();
     weekStart.setUTCHours(0, 0, 0, 0);
     weekStart.setUTCDate(weekStart.getUTCDate() - 6);
@@ -265,7 +399,12 @@ const getDashboard = async (req, res) => {
     const [counts, dailyCounts, recentEvents] = await Promise.all([
       Event.aggregate([
         { $match: match },
-        { $group: { _id: "$eventType", count: { $sum: 1 } } },
+        {
+          $group: {
+            _id: { eventType: "$eventType", action: "$action" },
+            count: { $sum: 1 },
+          },
+        },
       ]),
       Event.aggregate([
         { $match: match },
@@ -285,13 +424,20 @@ const getDashboard = async (req, res) => {
         },
       ]),
       populateEventQuery(
-        Event.find(match)
+        Event.find(recentMatch)
           .sort({ occurredAt: -1, createdAt: -1 })
           .limit(6)
       ),
     ]);
 
-    const countByType = new Map(counts.map((item) => [item._id, item.count]));
+    const countByType = new Map();
+    let mainEvents = 0;
+    let subEvents = 0;
+    for (const { _id: { eventType, action }, count } of counts) {
+      countByType.set(eventType, (countByType.get(eventType) || 0) + count);
+      if (getEventCategory({ eventType, action }) === "main") mainEvents += count;
+      else subEvents += count;
+    }
     const dailyByDate = new Map(dailyCounts.map((item) => [item._id, item.value]));
     const weeklyActivity = Array.from({ length: 7 }, (_, index) => {
       const date = new Date(weekStart);
@@ -307,6 +453,8 @@ const getDashboard = async (req, res) => {
     return res.status(200).json({
       stats: {
         totalEvents: [...countByType.values()].reduce((sum, count) => sum + count, 0),
+        mainEvents,
+        subEvents,
         pushes: countByType.get("push") || 0,
         pullRequests: countByType.get("pull_request") || 0,
         issues: countByType.get("issues") || 0,
