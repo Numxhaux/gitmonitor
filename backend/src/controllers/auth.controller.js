@@ -140,79 +140,17 @@ const login = async (req, res) => {
 // START GITHUB OAUTH
 // ==========================================
 
-// const githubAuth = (req, res) => {
-//   try {
-//     const state = crypto.randomBytes(32).toString("hex");
-
-//     /*
-//       Store the OAuth state in an HttpOnly cookie.
-//       This allows the callback to verify that
-//       the OAuth request was started by our application.
-//     */
-
-//     res.cookie("github_oauth_state", state, {
-//       httpOnly: true,
-//       secure: false,
-//       sameSite: "lax",
-//       maxAge: 10 * 60 * 1000,
-//     });
-
-//     /*
-//       Store the currently authenticated
-//       application user.
-//     */
-
-//     res.cookie(
-//       "github_oauth_user",
-//       req.user.user_id.toString(),
-//       {
-//         httpOnly: true,
-//         secure: false,
-//         sameSite: "lax",
-//         maxAge: 10 * 60 * 1000,
-//       }
-//     );
-
-//     const githubUrl =
-//       "https://github.com/login/oauth/authorize" +
-//       `?client_id=${process.env.GITHUB_CLIENT_ID}` +
-//       `&redirect_uri=${encodeURIComponent(
-//         process.env.GITHUB_CALLBACK_URL
-//       )}` +
-//       `&scope=${encodeURIComponent(
-//         "read:user user:email repo"
-//       )}` +
-//       `&state=${state}`;
-
-//     return res.json({
-//       url: githubUrl,
-//     });
-//   } catch (error) {
-//     console.error("GitHub Auth Error:", error);
-
-//     return res.status(500).json({
-//       message: "Unable to start GitHub authentication",
-//     });
-//   }
-// };
-
 const githubAuth = (req, res) => {
   try {
-    const state = crypto.randomBytes(32).toString("hex");
-
-    const oauthData = JSON.stringify({
-      state,
-      userId: req.user.user_id.toString(),
-    });
-
-    const cookieOptions = {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 10 * 60 * 1000,
-      path: "/",
-    };
-    res.cookie("github_oauth", oauthData, cookieOptions);
+    const state = jwt.sign(
+      {
+        user_id: req.user.user_id.toString(),
+        purpose: "github_oauth",
+        nonce: crypto.randomBytes(16).toString("hex"),
+      },
+      process.env.JWT_SECRET_KEY,
+      { expiresIn: "10m" }
+    );
 
     const githubUrl =
       "https://github.com/login/oauth/authorize" +
@@ -223,7 +161,7 @@ const githubAuth = (req, res) => {
       `&scope=${encodeURIComponent(
         "read:user user:email repo"
       )}` +
-      `&state=${state}`;
+      `&state=${encodeURIComponent(state)}`;
 
     return res.json({
       url: githubUrl,
@@ -245,34 +183,28 @@ const githubCallback = async (req, res) => {
   try {
     const { code, state } = req.query;
 
-    const oauthCookie = req.cookies.github_oauth;
-
     if (!code || !state) {
       return res.redirect(
         `${process.env.FRONTEND_URL}/connect-github?error=oauth_failed`
       );
     }
 
-    if (!oauthCookie) {
+    let oauthState;
+    try {
+      oauthState = jwt.verify(state, process.env.JWT_SECRET_KEY);
+    } catch {
       return res.redirect(
         `${process.env.FRONTEND_URL}/connect-github?error=session_expired`
       );
     }
 
-    const { state: savedState, userId } =
-      JSON.parse(oauthCookie);
-
-    if (!savedState || state !== savedState) {
+    if (oauthState.purpose !== "github_oauth" || !oauthState.user_id) {
       return res.redirect(
         `${process.env.FRONTEND_URL}/connect-github?error=invalid_state`
       );
     }
 
-    if (!userId) {
-      return res.redirect(
-        `${process.env.FRONTEND_URL}/login?error=session_expired`
-      );
-    }
+    const userId = oauthState.user_id;
 
     const githubAccessToken =
       await getGithubAccessToken(code);
@@ -292,13 +224,6 @@ const githubCallback = async (req, res) => {
       existingGithubUser &&
       existingGithubUser._id.toString() !== userId
     ) {
-      res.clearCookie("github_oauth", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-      });
-
       return res.redirect(
         `${process.env.FRONTEND_URL}/connect-github?error=github_already_connected`
       );
@@ -313,25 +238,11 @@ const githubCallback = async (req, res) => {
       profileUrl: githubUser.html_url,
     });
 
-    res.clearCookie("github_oauth", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-    });
-
     return res.redirect(
       `${process.env.FRONTEND_URL}/dashboard`
     );
   } catch (error) {
     console.error("GitHub OAuth Error:", error.response?.data || error.message);
-
-    res.clearCookie("github_oauth", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-    });
 
     return res.redirect(
       `${process.env.FRONTEND_URL}/connect-github?error=oauth_failed`
