@@ -219,10 +219,22 @@ function LandingPage() {
           <a href="#ai">AI Assistant</a>
         </div>
 
-        <button className="landing-nav-cta" onClick={() => go("/dashboard")}>
-          View Dashboard
-          <ArrowRight size={16} />
-        </button>
+        <div className="landing-nav-auth">
+          <button
+            type="button"
+            className="landing-nav-login"
+            onClick={() => go("/login")}
+          >
+            Login
+          </button>
+          <button
+            type="button"
+            className="landing-nav-register"
+            onClick={() => go("/register")}
+          >
+            Register
+          </button>
+        </div>
       </nav>
 
       {/* HERO */}

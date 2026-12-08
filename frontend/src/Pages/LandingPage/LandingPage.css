@@ -42,24 +42,40 @@
   color: var(--text-primary);
 }
 
-.landing-nav-cta {
+.landing-nav-auth {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.landing-nav-login,
+.landing-nav-register {
   padding: var(--space-2) var(--space-4);
-  background: var(--bg-surface-2);
-  border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
-  color: var(--text-primary);
   font-size: 13px;
   font-weight: 500;
   transition: all var(--transition);
 }
 
-.landing-nav-cta:hover {
+.landing-nav-login {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-light);
+  color: var(--text-primary);
+}
+
+.landing-nav-login:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent-hover);
+}
+
+.landing-nav-register {
+  background: var(--gradient-accent);
+  color: white;
+}
+
+.landing-nav-register:hover {
+  filter: brightness(1.1);
 }
 
 /* Hero */
@@ -752,6 +768,10 @@
   }
   .landing-nav-links {
     display: none;
+  }
+  .landing-nav-login,
+  .landing-nav-register {
+    padding: var(--space-2) var(--space-3);
   }
   .hero-title {
     font-size: 32px;
