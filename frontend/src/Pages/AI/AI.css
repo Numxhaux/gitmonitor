@@ -254,6 +254,17 @@
   cursor: not-allowed;
 }
 
+.ai-action-btn--export {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ai-action-btn--export:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  opacity: 0.85;
+}
+
 .ai-spin {
   animation: ai-rotate 1s linear infinite;
 }
