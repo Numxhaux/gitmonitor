@@ -7,6 +7,7 @@ const {
   rerankChunks,
   rewriteSearchQuery,
   selectFilesForIndexing,
+  tokenize,
 } = require("../src/services/rag.service");
 
 test("chunks text along line boundaries with overlap and redacts secrets", () => {
@@ -266,4 +267,34 @@ test("rerankChunks boosts README documentation for how/auth questions", async ()
   });
 
   assert.equal(chunks[0].path, "README.md");
+});
+
+test("tokenize emits both the original identifier and camelCase sub-tokens", () => {
+  const tokens = tokenize("getRepositoryAnalyticsSnapshot");
+  assert.ok(tokens.includes("getrepositoryanalyticssnapshot"), "original identifier kept");
+  assert.ok(tokens.includes("get"), "leading camelCase word kept");
+  assert.ok(tokens.includes("repository"), "mid camelCase word kept");
+  assert.ok(tokens.includes("analytics"), "mid camelCase word kept");
+  assert.ok(tokens.includes("snapshot"), "final camelCase word kept");
+});
+
+test("tokenize emits snake_case sub-tokens alongside the original identifier", () => {
+  const tokens = tokenize("repo_analytics_snapshot");
+  assert.ok(tokens.includes("repo_analytics_snapshot"), "original identifier kept");
+  assert.ok(tokens.includes("repo"), "first snake segment kept");
+  assert.ok(tokens.includes("analytics"), "mid snake segment kept");
+  assert.ok(tokens.includes("snapshot"), "final snake segment kept");
+});
+
+test("tokenize lowercases sub-tokens and drops one-character noise", () => {
+  const tokens = tokenize("getURLInfo a_b");
+  assert.ok(tokens.includes("url"), "acronym lowercased");
+  assert.ok(tokens.includes("info"), "camelCase suffix kept");
+  assert.ok(!tokens.includes("a") && !tokens.includes("b"), "single chars filtered");
+});
+
+test("tokenize handles empty and non-string input", () => {
+  assert.deepEqual(tokenize(""), []);
+  assert.deepEqual(tokenize(null), []);
+  assert.deepEqual(tokenize(undefined), []);
 });
