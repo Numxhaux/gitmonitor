@@ -52,10 +52,11 @@ jobs:
             echo "${DELIMITER}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Update CONTRIBUTORS.md for merged PR author
+      - name: Update CONTRIBUTORS.md and README.md for merged PR author
         if: steps.pr.outputs.found == 'true'
         env:
           CONTRIBUTORS_FILE: CONTRIBUTORS.md
+          README_FILE: README.md
           PR_AUTHOR: ${{ steps.pr.outputs.author }}
           PR_AVATAR_URL: ${{ steps.pr.outputs.avatar_url }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
@@ -69,18 +70,18 @@ jobs:
           PR_AUTHOR: ${{ steps.pr.outputs.author }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
         run: |
-          if git diff --quiet CONTRIBUTORS.md; then
-            echo "No changes to CONTRIBUTORS.md."
+          if git diff --quiet CONTRIBUTORS.md README.md; then
+            echo "No changes to CONTRIBUTORS.md or README.md."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add CONTRIBUTORS.md
+          git add CONTRIBUTORS.md README.md
           git commit -m "docs: add @${PR_AUTHOR} to CONTRIBUTORS.md (PR #${PR_NUMBER}) [skip ci]"
 
           if git push origin HEAD:main; then
-            echo "Pushed CONTRIBUTORS.md update directly to main."
+            echo "Pushed contributor updates directly to main."
             exit 0
           fi
 

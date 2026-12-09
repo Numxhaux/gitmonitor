@@ -2,6 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI Verification](https://github.com/ragul023/gitmonitor/actions/workflows/ci.yml/badge.svg)](https://github.com/ragul023/gitmonitor/actions/workflows/ci.yml)
+[![Contributors](https://img.shields.io/github/contributors/ragul023/gitmonitor?color=brightgreen)](CONTRIBUTORS.md)
 
 A full-stack GitHub repository activity monitor, branch/contributor analytics platform, and dual-mode **AI Chat + Repository RAG** assistant.
 
@@ -191,6 +192,19 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for fork setup and branch protection deta
 - [Future Plan & Roadmap](docs/FUTURE_PLAN.md)
 - [Contributing Guide](CONTRIBUTING.md)
 - [Contributors](CONTRIBUTORS.md)
+
+---
+
+## Contributors
+
+Thanks to everyone who has contributed to **GitHub Monitor** — see [CONTRIBUTORS.md](CONTRIBUTORS.md) for full details.
+
+<!-- CONTRIBUTORS:START -->
+| Avatar | GitHub | Role | Focus |
+| :---: | :--- | :--- | :--- |
+| <a href="https://github.com/ragul023"><img src="https://github.com/ragul023.png?size=80" width="40" height="40" alt="@ragul023" /></a> | [@ragul023](https://github.com/ragul023) | Creator & Maintainer | Full-stack architecture, GitHub OAuth & webhooks, branch analytics, hybrid RAG (`pgvector`), and AI chat UI |
+| <a href="https://github.com/lb1192176991-lab"><img src="https://github.com/lb1192176991-lab.png?size=80" width="40" height="40" alt="@lb1192176991-lab" /></a> | [@lb1192176991-lab](https://github.com/lb1192176991-lab) | Contributor | PR #9: Export Chat as Markdown button in AI Assistant; PR #10: Vitest + React Testing Library setup |
+<!-- CONTRIBUTORS:END -->
 
 ---
 

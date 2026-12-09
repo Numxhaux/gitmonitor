@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   addContributorToMarkdown,
+  addContributorToReadme,
   getAvatarUrl,
   isBotUser,
 } = require("../../.github/scripts/update-contributors");
@@ -90,4 +91,37 @@ test("appends subsequent contributors without duplicating existing users or bots
     prTitle: "chore(deps): bump",
   });
   assert.equal(botSkip.updated, false);
+});
+
+test("syncs contributors into README.md between CONTRIBUTORS markers without duplicating", () => {
+  const sampleReadme = `# Repo
+
+## Contributors
+
+<!-- CONTRIBUTORS:START -->
+| Avatar | GitHub | Role | Focus |
+| :---: | :--- | :--- | :--- |
+| <a href="https://github.com/ragul023"><img src="https://github.com/ragul023.png?size=80" width="40" height="40" alt="@ragul023" /></a> | [@ragul023](https://github.com/ragul023) | Creator & Maintainer | Maintainer |
+<!-- CONTRIBUTORS:END -->
+`;
+
+  const added = addContributorToReadme({
+    markdown: sampleReadme,
+    username: "alice-dev",
+    prNumber: 14,
+    prTitle: "feat: export markdown",
+  });
+
+  assert.equal(added.updated, true);
+  assert.match(added.content, /\[@alice-dev\]\(https:\/\/github\.com\/alice-dev\)/);
+  assert.match(added.content, /<!-- CONTRIBUTORS:END -->/);
+
+  const duplicate = addContributorToReadme({
+    markdown: added.content,
+    username: "alice-dev",
+    prNumber: 15,
+    prTitle: "fix: second pr",
+  });
+  assert.equal(duplicate.updated, false);
+  assert.equal(duplicate.reason, "already-listed");
 });
