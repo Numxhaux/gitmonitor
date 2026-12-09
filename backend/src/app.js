@@ -1,4 +1,4 @@
-const express = require("express");
+  const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 
@@ -34,6 +34,14 @@ app.use("/api/ai", aiRoutes);
 app.get("/", (req, res) => {
   res.status(200).json({
     message: "App is Running",
+  });
+});
+
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    ok: true,
+    status: "healthy",
+    uptimeSeconds: Math.round(process.uptime()),
   });
 });
 

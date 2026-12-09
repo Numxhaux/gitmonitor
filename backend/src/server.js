@@ -3,6 +3,7 @@ require("dotenv").config();
 const app = require("./app");
 const connectDB = require("./config/db.js");
 const pgvector = require("./services/pgvector.service");
+const { recoverMissedWebhooksOnStartup } = require("./services/webhookRecovery.service");
 
 const PORT = process.env.PORT || 3000;
 
@@ -20,6 +21,12 @@ const startServer = async () => {
 
     app.listen(PORT, () => {
         console.log(`Server is running on ${PORT}`);
+        const timer = setTimeout(() => {
+            void recoverMissedWebhooksOnStartup().catch((err) => {
+                console.warn("Startup webhook recovery failed:", err.message);
+            });
+        }, 3000);
+        timer.unref?.();
     });
 };
 

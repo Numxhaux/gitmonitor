@@ -18,6 +18,10 @@ const {
 const { syncRepositoryBranches } = require("../services/branchAnalytics.service");
 const { enqueueRepositoryRagIndex } = require("../services/rag-queue.service");
 const pgvector = require("../services/pgvector.service");
+const {
+  recoverMissedWebhooksForRepository,
+  recoverMissedWebhooksForUser,
+} = require("../services/webhookRecovery.service");
 
 const allWebhookEvents = ["*"];
 const branchSyncJobs = new Set();
@@ -133,6 +137,12 @@ const listRepositories = async (req, res) => {
     const statsByRepository = new Map(
       eventStats.map((stats) => [stats._id.toString(), stats])
     );
+
+    if (mongoose.connection.readyState === 1 && repositories.some((r) => r.monitoringEnabled && r.webhookId)) {
+      setImmediate(() => {
+        void recoverMissedWebhooksForUser(req.user.user_id).catch(() => {});
+      });
+    }
 
     return res.status(200).json({
       repositories: repositories.map((repository) =>
@@ -829,6 +839,38 @@ const startRepositoryBranchSync = async (req, res) => {
   }
 };
 
+const recoverRepositoryWebhooks = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: "Invalid repository ID" });
+  }
+
+  try {
+    const user = await getLinkedUser(req.user.user_id);
+    const repository = await Repository.findOne({
+      _id: req.params.id,
+      userId: req.user.user_id,
+    }).lean();
+
+    if (!repository) {
+      return res.status(404).json({ message: "Repository not found" });
+    }
+    if (!repository.webhookId || !repository.monitoringEnabled) {
+      return res.status(409).json({
+        message: "Webhook monitoring is not active for this repository.",
+      });
+    }
+
+    const result = await recoverMissedWebhooksForRepository({
+      repository,
+      accessToken: user.githubAccessToken,
+    });
+
+    return res.status(200).json(result);
+  } catch (error) {
+    return sendGithubError(res, error, "Missed webhook recovery");
+  }
+};
+
 module.exports = {
   listRepositories,
   listAvailableRepositories,
@@ -842,5 +884,6 @@ module.exports = {
   getRepositoryBranchCommits,
   getRepositoryBranchContributors,
   startRepositoryBranchSync,
+  recoverRepositoryWebhooks,
   stopMonitoring: deleteRepository,
 };

@@ -31,6 +31,14 @@ Root health check (no `/api` prefix).
 { "message": "App is Running" }
 ```
 
+### `GET /api/health`
+Lightweight API health endpoint for uptime monitors and Render health checks.
+
+**Response `200`:**
+```json
+{ "ok": true, "status": "healthy", "uptimeSeconds": 120 }
+```
+
 ---
 
 ## 2. Authentication & GitHub OAuth (`/api/auth`)
@@ -160,6 +168,14 @@ or
 
 ### `POST /api/repositories/:id/webhook`
 Create or update the GitHub webhook for a connected repository to subscribe to `["*"]`.
+
+### `POST /api/repositories/:id/webhooks/recover`
+Inspect recent GitHub webhook deliveries (last 48 hours) for an active monitored repository and trigger redelivery for any failed or timed-out events missing from MongoDB.
+
+**Response `200`:**
+```json
+{ "checked": 12, "missed": 2, "redelivered": 2, "skipped": false }
+```
 
 ### `PATCH /api/repositories/:id/pause`
 Deactivate the GitHub webhook and pause monitoring (`monitoringEnabled: false`).

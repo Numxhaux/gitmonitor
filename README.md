@@ -22,7 +22,7 @@ A full-stack GitHub repository activity monitor, branch/contributor analytics pl
 ## Key Features
 
 - **GitHub OAuth & Repository Onboarding:** Connect owned, collaborator, or forked private repositories (automatic wildcard `*` webhook setup when admin rights exist, or read-only mode for RAG & branch analytics when webhook permissions are unavailable).
-- **Real-Time Webhook Processing:** Verifies `X-Hub-Signature-256` (HMAC-SHA256), deduplicates deliveries by `deliveryId`, and normalizes `push`, `pull_request`, `issues`, and all other GitHub event types into MongoDB.
+- **Real-Time Webhook Processing & Sleep Recovery:** Verifies `X-Hub-Signature-256` (HMAC-SHA256), deduplicates deliveries by `deliveryId`, normalizes `push`, `pull_request`, `issues`, and all other GitHub event types into MongoDB, and automatically recovers missed/timed-out GitHub webhook deliveries on wake-up (`POST /api/repositories/:id/webhooks/recover`).
 - **Branch & Contributor Analytics:** Background sync paginates all branches and historical commits to compute per-branch and repository-wide contributor rankings and commit timing trends.
 - **Dual-Mode AI Chat & Hybrid RAG (`pgvector` + MongoDB):**
   - **General Chat Mode:** Normal OpenAI-style multi-turn conversation via NVIDIA API without touching repository data.

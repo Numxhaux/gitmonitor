@@ -232,6 +232,37 @@ const deleteRepositoryWebhook = async ({
   }
 };
 
+const getGithubWebhookDeliveries = async ({
+  accessToken,
+  owner,
+  repository,
+  webhookId,
+  perPage = 30,
+}) => {
+  const response = await githubApi.get(
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/hooks/${encodeURIComponent(webhookId)}/deliveries`,
+    {
+      ...authConfig(accessToken),
+      params: { per_page: Math.min(Math.max(Number(perPage) || 30, 1), 100) },
+    }
+  );
+  return Array.isArray(response.data) ? response.data : [];
+};
+
+const redeliverGithubWebhookDelivery = async ({
+  accessToken,
+  owner,
+  repository,
+  webhookId,
+  deliveryId,
+}) => {
+  await githubApi.post(
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/hooks/${encodeURIComponent(webhookId)}/deliveries/${encodeURIComponent(deliveryId)}/attempts`,
+    {},
+    authConfig(accessToken)
+  );
+};
+
 module.exports = {
   getGithubAccessToken,
   getGithubUser,
@@ -246,4 +277,6 @@ module.exports = {
   configureRepositoryWebhook,
   setRepositoryWebhookActive,
   deleteRepositoryWebhook,
+  getGithubWebhookDeliveries,
+  redeliverGithubWebhookDelivery,
 };

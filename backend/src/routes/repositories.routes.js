@@ -13,6 +13,7 @@ const {
   getRepositoryBranchCommits,
   getRepositoryBranchContributors,
   startRepositoryBranchSync,
+  recoverRepositoryWebhooks,
 } = require("../controllers/repositories.controller");
 
 const router = express.Router();
@@ -27,6 +28,7 @@ router.get("/:id/branches/sync", getRepositoryBranchSyncStatus);
 router.get("/:id/branch-commits", getRepositoryBranchCommits);
 router.get("/:id/branch-contributors", getRepositoryBranchContributors);
 router.post("/:id/branches/sync", startRepositoryBranchSync);
+router.post("/:id/webhooks/recover", recoverRepositoryWebhooks);
 router.patch("/:id/pause", pauseRepositoryMonitoring);
 router.delete("/:id/webhook", removeRepositoryWebhook);
 router.delete("/:id", deleteRepository);
