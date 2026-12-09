@@ -33,6 +33,7 @@ const pullHandler = async (payload, deliveryId) => {
                 action: payload.action,
                 number: payload.pull_request?.number || payload.number,
                 title: payload.pull_request?.title,
+                pullRequestAuthor: payload.pull_request?.user?.login,
                 ...(bodySnippet ? { bodySnippet } : {}),
                 state: payload.pull_request?.state,
                 url: payload.pull_request?.html_url,

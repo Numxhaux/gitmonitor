@@ -43,7 +43,9 @@ test("issue and pull request deliveries upsert by GitHub delivery ID", async (t)
                 pull_request: {
                     number: 42,
                     title: "Add feature",
+                    body: "Closes #12",
                     state: "open",
+                    user: { login: "pr-author" },
                     head: { ref: "contributor/feature" },
                     base: { ref: "main" },
                 },
@@ -72,8 +74,11 @@ test("issue and pull request deliveries upsert by GitHub delivery ID", async (t)
         assert.equal(deliveries.at(-1).options.upsert, true);
         assert.equal(deliveries.at(-1).options.new, true);
         if (eventType === "pull_request") {
-            assert.equal(deliveries.at(-1).update.$setOnInsert.branch, "contributor/feature");
-            assert.equal(deliveries.at(-1).update.$setOnInsert.baseBranch, "main");
+            const pullRequestEvent = deliveries.at(-1).update.$setOnInsert;
+            assert.equal(pullRequestEvent.branch, "contributor/feature");
+            assert.equal(pullRequestEvent.baseBranch, "main");
+            assert.equal(pullRequestEvent.pullRequestAuthor, "pr-author");
+            assert.equal(pullRequestEvent.bodySnippet, "Closes #12");
         }
     }
 

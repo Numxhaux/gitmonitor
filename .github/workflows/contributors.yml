@@ -1,8 +1,7 @@
 name: Add Merged PR Contributor
 
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [main]
 
 permissions:
@@ -16,7 +15,7 @@ concurrency:
 jobs:
   update-contributors:
     name: Update CONTRIBUTORS.md
-    if: github.event.pull_request.merged == true
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout default branch (main)
@@ -30,19 +29,45 @@ jobs:
         with:
           node-version: 22
 
+      - name: Resolve merged PR metadata
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR_JSON=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main")] | .[0] // empty')
+          if [ -z "$PR_JSON" ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "No merged PR associated with commit ${{ github.sha }}."
+            exit 0
+          fi
+          DELIMITER="EOF_${{ github.run_id }}_${{ github.run_attempt }}"
+          {
+            echo "found=true"
+            echo "author=$(jq -r '.user.login' <<< "$PR_JSON")"
+            echo "avatar_url=$(jq -r '.user.avatar_url // empty' <<< "$PR_JSON")"
+            echo "number=$(jq -r '.number' <<< "$PR_JSON")"
+            echo "title<<${DELIMITER}"
+            jq -r '.title' <<< "$PR_JSON"
+            echo "${DELIMITER}"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Update CONTRIBUTORS.md for merged PR author
+        if: steps.pr.outputs.found == 'true'
         env:
           CONTRIBUTORS_FILE: CONTRIBUTORS.md
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ steps.pr.outputs.author }}
+          PR_AVATAR_URL: ${{ steps.pr.outputs.avatar_url }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_TITLE: ${{ steps.pr.outputs.title }}
         run: node .github/scripts/update-contributors.js
 
       - name: Commit and push (or open PR if main is protected)
+        if: steps.pr.outputs.found == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ steps.pr.outputs.author }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
         run: |
           if git diff --quiet CONTRIBUTORS.md; then
             echo "No changes to CONTRIBUTORS.md."
@@ -61,6 +86,11 @@ jobs:
 
           BRANCH_NAME="contributors/add-${PR_AUTHOR//[^a-zA-Z0-9._-]/-}-pr-${PR_NUMBER}"
           git push -f origin "HEAD:refs/heads/${BRANCH_NAME}"
+          EXISTING_PR=$(gh pr list --base main --head "${BRANCH_NAME}" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Contributor PR #${EXISTING_PR} already exists."
+            exit 0
+          fi
           gh pr create \
             --base main \
             --head "${BRANCH_NAME}" \

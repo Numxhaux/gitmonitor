@@ -241,7 +241,7 @@ Paginated, filterable event list.
 **Response `200`:** `{ "events": [...], "page": 1, "limit": 25, "total": 100, "totalPages": 4 }`
 
 ### `GET /api/events/:id`
-Return full event details along with associated `commits` and deduplicated `changedFiles`.
+Return full event details along with associated `commits` and deduplicated `changedFiles`. Pull request events include `pullRequestAuthor` and `bodySnippet` (the PR description, which may explain the linked issue or purpose).
 
 ---
 

@@ -35,6 +35,8 @@ const eventSchema = new mongoose.Schema(
 
         bodySnippet: String,
 
+        pullRequestAuthor: String,
+
         state: String,
 
         url: String,

@@ -3,7 +3,18 @@ const path = require("path");
 
 const PLACEHOLDER_LINE =
   "*No external community contributions yet—be the first! See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.*";
-const TABLE_HEADER = "| GitHub | Role | Focus |\n| :--- | :--- | :--- |";
+const TABLE_HEADER = "| Avatar | GitHub | Role | Focus |\n| :---: | :--- | :--- | :--- |";
+
+const getAvatarUrl = (username, avatarUrl = "") => {
+  const cleanAvatar = String(avatarUrl || "").trim();
+  if (/^https:\/\/avatars\.githubusercontent\.com\/[^\s"'<>]+$/i.test(cleanAvatar)) {
+    const separator = cleanAvatar.includes("?") ? "&" : "?";
+    return cleanAvatar.includes("s=") || cleanAvatar.includes("size=")
+      ? cleanAvatar
+      : `${cleanAvatar}${separator}s=80`;
+  }
+  return `https://github.com/${encodeURIComponent(username)}.png?size=80`;
+};
 
 const sanitizeSummary = (text = "") =>
   String(text || "")
@@ -23,6 +34,7 @@ const addContributorToMarkdown = ({
   username,
   prNumber,
   prTitle = "",
+  avatarUrl = "",
 }) => {
   const cleanUser = String(username || "").trim();
   if (!cleanUser || isBotUser(cleanUser)) {
@@ -41,7 +53,8 @@ const addContributorToMarkdown = ({
       ? `PR #${prNumber}: ${summary}`
       : `PR #${prNumber}`
     : summary || "Merged pull request";
-  const newRow = `| [@${cleanUser}](https://github.com/${cleanUser}) | Contributor | ${contributionText} |`;
+  const resolvedAvatarUrl = getAvatarUrl(cleanUser, avatarUrl);
+  const newRow = `| <a href="https://github.com/${cleanUser}"><img src="${resolvedAvatarUrl}" width="40" height="40" alt="@${cleanUser}" /></a> | [@${cleanUser}](https://github.com/${cleanUser}) | Contributor | ${contributionText} |`;
 
   const sectionMarker = "## Community Contributors";
   const sectionIdx = markdown.indexOf(sectionMarker);
@@ -80,6 +93,7 @@ if (require.main === module) {
   const username = process.env.PR_AUTHOR || "";
   const prNumber = process.env.PR_NUMBER || "";
   const prTitle = process.env.PR_TITLE || "";
+  const avatarUrl = process.env.PR_AVATAR_URL || "";
 
   const current = fs.readFileSync(filePath, "utf8");
   const result = addContributorToMarkdown({
@@ -87,6 +101,7 @@ if (require.main === module) {
     username,
     prNumber,
     prTitle,
+    avatarUrl,
   });
 
   if (result.updated) {
@@ -99,6 +114,7 @@ if (require.main === module) {
 
 module.exports = {
   addContributorToMarkdown,
+  getAvatarUrl,
   isBotUser,
   sanitizeSummary,
 };
