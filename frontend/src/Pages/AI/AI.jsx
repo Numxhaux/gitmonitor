@@ -7,6 +7,7 @@ import {
   Bot,
   Database,
   FileCode2,
+  FileDown,
   GitBranch,
   History,
   MessageSquarePlus,
@@ -294,6 +295,43 @@ function AI() {
     setStatusLabel('');
   };
 
+  const handleExportMarkdown = () => {
+    const exportable = messages.filter(
+      (msg) => msg.text && msg !== INITIAL_MESSAGE && !msg.streaming
+    );
+    if (exportable.length === 0) return;
+
+    const lines = ['# AI Assistant Conversation', ''];
+    exportable.forEach((msg) => {
+      lines.push(msg.role === 'ai' ? '## AI Assistant' : '## User', '', msg.text, '');
+      if (msg.role === 'ai' && msg.sources?.length) {
+        lines.push('### RAG Sources', '');
+        msg.sources.forEach((source) => {
+          const range = source.startLine ? `:${source.startLine}-${source.endLine}` : '';
+          lines.push(`- ${source.path}${range}`);
+        });
+        lines.push('');
+      }
+    });
+
+    const currentSession = sessions.find((item) => item.sessionId === sessionId);
+    const baseName =
+      currentSession?.title ||
+      selectedRepository?.fullName?.replace('/', '-') ||
+      'ai-chat';
+    const safeName = baseName.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'ai-chat';
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${safeName}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const handleIndexRepo = async () => {
     if (!repositoryId || indexing || loading) return;
     setIndexing(true);
@@ -563,6 +601,18 @@ function AI() {
             >
               <MessageSquarePlus size={14} />
               New Chat
+            </button>
+            <button
+              type="button"
+              className="ai-action-btn ai-action-btn--export"
+              onClick={handleExportMarkdown}
+              disabled={
+                loading || !messages.some((msg) => msg.text && msg !== INITIAL_MESSAGE && !msg.streaming)
+              }
+              title="Download this conversation as a Markdown file"
+            >
+              <FileDown size={14} />
+              Export .md
             </button>
           </div>
           <p className="ai-privacy-note">
