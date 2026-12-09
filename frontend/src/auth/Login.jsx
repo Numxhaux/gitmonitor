@@ -22,6 +22,7 @@ import "./Auth.css";
 
 import { login } from "../api/auth.api";
 import ThemeToggle from "../Components/ThemeToggle/ThemeToggle";
+import { useAuth } from "../context/authContext";
 
 function Login() {
   const pageRef = useRef(null);
@@ -29,6 +30,7 @@ function Login() {
   const visualRef = useRef(null);
 
   const navigate = useNavigate();
+  const { isAuthenticated, setAuthSession } = useAuth();
 
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -169,6 +171,11 @@ function Login() {
   const handleLogin = async (e) => {
     e.preventDefault();
 
+    if (isAuthenticated) {
+      navigate("/dashboard", { replace: true });
+      return;
+    }
+
     try {
       setLoading(true);
 
@@ -177,7 +184,7 @@ function Login() {
         password: e.target.password.value,
       });
 
-      localStorage.setItem("token", response.token);
+      setAuthSession({ token: response.token, user: response.user });
 
       toast.success("Login successful");
 

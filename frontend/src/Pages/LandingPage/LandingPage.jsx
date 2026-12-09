@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/authContext";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -112,6 +113,7 @@ const animateOnScroll = (
 
 function LandingPage() {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const landingRef = useRef(null);
   const aiSectionRef = useRef(null);
 
@@ -222,20 +224,32 @@ function LandingPage() {
 
         <div className="landing-nav-auth">
           <ThemeToggle />
-          <button
-            type="button"
-            className="landing-nav-login"
-            onClick={() => go("/login")}
-          >
-            Login
-          </button>
-          <button
-            type="button"
-            className="landing-nav-register"
-            onClick={() => go("/register")}
-          >
-            Register
-          </button>
+          {isAuthenticated ? (
+            <button
+              type="button"
+              className="landing-nav-register"
+              onClick={() => go("/dashboard")}
+            >
+              Dashboard
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="landing-nav-login"
+                onClick={() => go("/login")}
+              >
+                Login
+              </button>
+              <button
+                type="button"
+                className="landing-nav-register"
+                onClick={() => go("/register")}
+              >
+                Register
+              </button>
+            </>
+          )}
         </div>
       </nav>
 

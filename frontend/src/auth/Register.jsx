@@ -18,9 +18,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import ThemeToggle from "../Components/ThemeToggle/ThemeToggle";
 import { register } from "../api/auth.api";
+import { useAuth } from "../context/authContext";
 
 function Register() {
 const navigate = useNavigate();
+  const { isAuthenticated, setAuthSession } = useAuth();
   const pageRef = useRef(null);
   const cardRef = useRef(null);
 
@@ -167,6 +169,11 @@ useEffect(() => {
 const handleRegister = async (e) => {
   e.preventDefault();
 
+  if (isAuthenticated) {
+    navigate("/dashboard", { replace: true });
+    return;
+  }
+
   setError("");
 
   if (formData.password !== formData.confirmPassword) {
@@ -183,7 +190,7 @@ const handleRegister = async (e) => {
       password: formData.password,
     });
 
-    localStorage.setItem("token", response.token);
+    setAuthSession({ token: response.token, user: response.user });
 
     toast.success("Account created successfully");
 

@@ -871,6 +871,20 @@ const recoverRepositoryWebhooks = async (req, res) => {
   }
 };
 
+const recoverAllRepositoryWebhooks = async (req, res) => {
+  try {
+    const result = await recoverMissedWebhooksForUser(req.user.user_id, { force: true });
+    if (result.authExpired) {
+      return res.status(409).json({
+        message: "GitHub rejected the saved authorization (401). Open Settings, choose Reconnect GitHub, then retry.",
+      });
+    }
+    return res.status(200).json(result);
+  } catch (error) {
+    return sendGithubError(res, error, "Missed webhook recovery");
+  }
+};
+
 module.exports = {
   listRepositories,
   listAvailableRepositories,
@@ -885,5 +899,6 @@ module.exports = {
   getRepositoryBranchContributors,
   startRepositoryBranchSync,
   recoverRepositoryWebhooks,
+  recoverAllRepositoryWebhooks,
   stopMonitoring: deleteRepository,
 };

@@ -170,11 +170,19 @@ or
 Create or update the GitHub webhook for a connected repository to subscribe to `["*"]`.
 
 ### `POST /api/repositories/:id/webhooks/recover`
-Inspect recent GitHub webhook deliveries (last 48 hours) for an active monitored repository and trigger redelivery for any failed or timed-out events missing from MongoDB.
+Inspect recent GitHub webhook deliveries (last 7 days) for an active monitored repository and directly ingest any missed or unstored events (`push`, `issues`, `pull_request`, etc.) into MongoDB.
 
 **Response `200`:**
 ```json
-{ "checked": 12, "missed": 2, "redelivered": 2, "skipped": false }
+{ "checked": 12, "missed": 2, "recovered": 2, "redelivered": 0, "skipped": false }
+```
+
+### `POST /api/repositories/webhooks/recover-all`
+Recover missed webhook deliveries across all active monitored repositories for the signed-in user.
+
+**Response `200`:**
+```json
+{ "repositoriesChecked": 2, "recovered": 3, "redelivered": 0, "authExpired": false }
 ```
 
 ### `PATCH /api/repositories/:id/pause`

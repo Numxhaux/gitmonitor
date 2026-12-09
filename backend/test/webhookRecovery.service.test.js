@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const Event = require("../src/models/Events.models");
 const githubService = require("../src/services/github.service");
+const eventDispatcher = require("../src/services/eventdispatcher.service");
 
 test("isFailedDelivery and isWithinMaxAge filter missed webhook candidates accurately", () => {
   const {
@@ -19,16 +20,18 @@ test("isFailedDelivery and isWithinMaxAge filter missed webhook candidates accur
   assert.equal(isWithinMaxAge(new Date(now - 72 * 60 * 60 * 1000).toISOString(), 48, now), false);
 });
 
-test("recoverMissedWebhooksForRepository redelivers only missed failed deliveries not in MongoDB", async (t) => {
+test("recoverMissedWebhooksForRepository fetches and dispatches missing deliveries directly into MongoDB", async (t) => {
   const origGetDeliveries = githubService.getGithubWebhookDeliveries;
+  const origGetDeliveryDetails = githubService.getGithubWebhookDeliveryDetails;
   const origRedeliver = githubService.redeliverGithubWebhookDelivery;
+  const origDispatch = eventDispatcher.dispatch;
   const origEventFind = Event.find;
-  const redeliveredIds = [];
+  const dispatched = [];
 
   githubService.getGithubWebhookDeliveries = async () => [
     {
       id: 101,
-      guid: "guid-already-ok",
+      guid: "guid-already-stored",
       event: "push",
       status: "OK",
       status_code: 200,
@@ -36,18 +39,18 @@ test("recoverMissedWebhooksForRepository redelivers only missed failed deliverie
     },
     {
       id: 102,
-      guid: "guid-already-recovered",
-      event: "push",
+      guid: "guid-missed-issue",
+      event: "issues",
       status: "timed_out",
       status_code: 0,
       delivered_at: new Date().toISOString(),
     },
     {
       id: 103,
-      guid: "guid-missed-sleep",
+      guid: "guid-old-url-ok",
       event: "push",
-      status: "timed_out",
-      status_code: 0,
+      status: "OK",
+      status_code: 200,
       delivered_at: new Date().toISOString(),
     },
     {
@@ -56,19 +59,31 @@ test("recoverMissedWebhooksForRepository redelivers only missed failed deliverie
       event: "issues",
       status: "502",
       status_code: 502,
-      delivered_at: new Date(Date.now() - 96 * 60 * 60 * 1000).toISOString(),
+      delivered_at: new Date(Date.now() - 200 * 60 * 60 * 1000).toISOString(),
     },
   ];
 
-  githubService.redeliverGithubWebhookDelivery = async ({ deliveryId }) => {
-    redeliveredIds.push(deliveryId);
+  githubService.getGithubWebhookDeliveryDetails = async ({ deliveryId }) => ({
+    id: deliveryId,
+    guid: deliveryId === 102 ? "guid-missed-issue" : "guid-old-url-ok",
+    event: deliveryId === 102 ? "issues" : "push",
+    request: { payload: { action: "opened", repository: { id: 1 } } },
+  });
+
+  githubService.redeliverGithubWebhookDelivery = async () => {
+    throw new Error("Should not fall back to redelivery when payload is returned");
+  };
+
+  eventDispatcher.dispatch = async (eventName, payload, deliveryId) => {
+    dispatched.push({ eventName, deliveryId, hasPayload: Boolean(payload) });
+    return { _id: "evt" };
   };
 
   Event.find = () => ({
     select() {
       return this;
     },
-    lean: async () => [{ deliveryId: "guid-already-recovered" }],
+    lean: async () => [{ deliveryId: "guid-already-stored" }],
   });
 
   const servicePath = require.resolve("../src/services/webhookRecovery.service");
@@ -77,7 +92,9 @@ test("recoverMissedWebhooksForRepository redelivers only missed failed deliverie
 
   t.after(() => {
     githubService.getGithubWebhookDeliveries = origGetDeliveries;
+    githubService.getGithubWebhookDeliveryDetails = origGetDeliveryDetails;
     githubService.redeliverGithubWebhookDelivery = origRedeliver;
+    eventDispatcher.dispatch = origDispatch;
     Event.find = origEventFind;
     delete require.cache[servicePath];
   });
@@ -94,7 +111,14 @@ test("recoverMissedWebhooksForRepository redelivers only missed failed deliverie
   });
 
   assert.equal(result.checked, 4);
-  assert.equal(result.missed, 1);
-  assert.equal(result.redelivered, 1);
-  assert.deepEqual(redeliveredIds, [103]);
+  assert.equal(result.missed, 2);
+  assert.equal(result.recovered, 2);
+  assert.equal(result.redelivered, 0);
+  assert.deepEqual(
+    dispatched.map((d) => ({ eventName: d.eventName, deliveryId: d.deliveryId })),
+    [
+      { eventName: "issues", deliveryId: "guid-missed-issue" },
+      { eventName: "push", deliveryId: "guid-old-url-ok" },
+    ]
+  );
 });

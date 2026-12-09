@@ -16,6 +16,8 @@ const deleteRepository = (id) => del(`/repositories/${id}`);
 
 const stopMonitoring = deleteRepository;
 
+const recoverAllWebhooks = () => post("/repositories/webhooks/recover-all");
+
 export {
   getRepositories,
   getAvailableRepositories,
@@ -24,5 +26,6 @@ export {
   pauseRepositoryMonitoring,
   deleteWebhook,
   deleteRepository,
+  recoverAllWebhooks,
   stopMonitoring,
 };

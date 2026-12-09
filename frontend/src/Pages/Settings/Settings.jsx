@@ -3,16 +3,17 @@ import { toast } from "sonner";
 import { LogOut, Moon, Palette, ShieldCheck, Sun, UserRound } from "lucide-react";
 import { FaGithub } from "react-icons/fa";
 import { useTheme } from "../../context/themeContext";
+import { useAuth } from "../../context/authContext";
 import "./Settings.css";
 
 function Settings({ user, onUserUpdate }) {
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
+  const { clearAuthSession } = useAuth();
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("selectedRepositoryId");
-    onUserUpdate(null);
+    clearAuthSession();
+    onUserUpdate?.(null);
     toast.success("You have been signed out");
     navigate("/login", { replace: true });
   };

@@ -9,15 +9,15 @@ import AI from "../../Pages/AI/AI";
 import Settings from "../../Pages/Settings/Settings";
 import Sidebar from "../../Components/Sidebar/Sidebar";
 import Navbar from "../../Components/Navbar/Navbar";
-import { getCurrentUser } from "../../api/auth.api";
 import { getRepositories } from "../../api/repository.api";
+import { useAuth } from "../../context/authContext";
 
 const AppLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [repositories, setRepositories] = useState([]);
-  const [user, setUser] = useState(null);
+  const { user, setUser } = useAuth();
   const [selectedRepositoryId, setSelectedRepositoryId] = useState(
     () => localStorage.getItem("selectedRepositoryId") || ""
   );
@@ -33,25 +33,10 @@ const AppLayout = () => {
   }, []);
 
   useEffect(() => {
-    const loadAccount = async () => {
-      try {
-        const response = await getCurrentUser();
-        setUser(response.user);
-      } catch (error) {
-        if (error.response?.status === 401 || error.response?.status === 404) {
-          localStorage.removeItem("token");
-          navigate("/login", { replace: true });
-          return;
-        }
-        toast.error(error.response?.data?.message || "Unable to load your account");
-      }
-    };
-
-    void Promise.resolve().then(() => {
-      loadAccount();
-      return loadRepositories();
-    }).catch(() => {});
-  }, [loadRepositories, navigate]);
+    void Promise.resolve()
+      .then(() => loadRepositories())
+      .catch(() => {});
+  }, [loadRepositories]);
 
   const activeRepositoryId = repositories.some(
     (repository) => repository.id === selectedRepositoryId

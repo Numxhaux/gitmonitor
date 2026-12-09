@@ -3,6 +3,8 @@ import { Toaster } from "sonner";
 
 import { ThemeProvider } from "./context/ThemeProvider";
 import { useTheme } from "./context/themeContext";
+import { AuthProvider } from "./context/AuthProvider";
+import { useAuth } from "./context/authContext";
 import LandingPage from "./Pages/LandingPage/LandingPage";
 import AppLayout from "./Components/Layout/Applayout";
 import Login from "./auth/Login";
@@ -12,9 +14,13 @@ import ConnectGithub from "./auth/ConnectGithub";
 import "./App.css";
 
 function RequireAuth({ children }) {
-  return localStorage.getItem("token")
-    ? children
-    : <Navigate to="/login" replace />;
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? children : <Navigate to="/login" replace />;
+}
+
+function RedirectIfAuthenticated({ children }) {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <Navigate to="/dashboard" replace /> : children;
 }
 
 function AppShell() {
@@ -35,9 +41,15 @@ function AppShell() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
 
-        <Route path="/login" element={<Login />} />
+        <Route
+          path="/login"
+          element={<RedirectIfAuthenticated><Login /></RedirectIfAuthenticated>}
+        />
 
-        <Route path="/register" element={<Register />} />
+        <Route
+          path="/register"
+          element={<RedirectIfAuthenticated><Register /></RedirectIfAuthenticated>}
+        />
 
         <Route
           path="/connect-github"
@@ -56,7 +68,9 @@ function AppShell() {
 function App() {
   return (
     <ThemeProvider>
-      <AppShell />
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
     </ThemeProvider>
   );
 }

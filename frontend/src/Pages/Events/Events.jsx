@@ -1,10 +1,11 @@
 import { useRef, useEffect, useState } from "react";
 import { gsap } from "gsap";
-import { Search, Activity, GitCommit, GitPullRequest, CircleDot, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Activity, GitCommit, GitPullRequest, CircleDot, X, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import EventDetails from "../../Components/EventDetails/EventDetails";
 import { getEvent, getEventFilters, getEvents } from "../../api/event.api";
+import { recoverAllWebhooks } from "../../api/repository.api";
 import "./Events.css";
 
 const defaultEventTypes = [
@@ -58,6 +59,7 @@ function Events({ selectedRepositoryId }) {
   const [loadedKey, setLoadedKey] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const requestKey = JSON.stringify({
     page,
     limit: pagination.limit,
@@ -202,13 +204,44 @@ function Events({ selectedRepositoryId }) {
     }
   };
 
+  const handleRecoverMissed = async () => {
+    if (recovering) return;
+    setRecovering(true);
+    try {
+      const result = await recoverAllWebhooks();
+      const restoredCount = (result.recovered || 0) + (result.redelivered || 0);
+      if (restoredCount > 0) {
+        toast.success(`Recovered ${restoredCount} missed webhook ${restoredCount === 1 ? "event" : "events"}.`);
+        setRefreshKey((value) => value + 1);
+      } else {
+        toast.info("All recent webhook events are already synced.");
+      }
+    } catch (requestError) {
+      toast.error(requestError.response?.data?.message || "Unable to recover missed webhook events.");
+    } finally {
+      setRecovering(false);
+    }
+  };
+
   return (
     <div ref={containerRef} className="events-page">
       <div className="events-header">
-        <h1 className="events-title">Events</h1>
-        <p className="events-subtitle">
-          {pagination.total} stored webhook {pagination.total === 1 ? "event" : "events"}
-        </p>
+        <div>
+          <h1 className="events-title">Events</h1>
+          <p className="events-subtitle">
+            {pagination.total} stored webhook {pagination.total === 1 ? "event" : "events"}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="events-recover-btn"
+          onClick={handleRecoverMissed}
+          disabled={recovering}
+          title="Fetch and restore missed GitHub webhook deliveries from the last 7 days"
+        >
+          <RefreshCw size={14} className={recovering ? "events-spin" : ""} />
+          {recovering ? "Recovering…" : "Recover Missed"}
+        </button>
       </div>
 
       <div className="events-filters glass">

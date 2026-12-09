@@ -14,6 +14,7 @@ const {
   getRepositoryBranchContributors,
   startRepositoryBranchSync,
   recoverRepositoryWebhooks,
+  recoverAllRepositoryWebhooks,
 } = require("../controllers/repositories.controller");
 
 const router = express.Router();
@@ -22,6 +23,7 @@ router.use(authMiddleware);
 router.get("/", listRepositories);
 router.get("/available", listAvailableRepositories);
 router.post("/", connectRepository);
+router.post("/webhooks/recover-all", recoverAllRepositoryWebhooks);
 router.post("/:id/webhook", updateRepositoryWebhook);
 router.get("/:id/branches", getRepositoryBranches);
 router.get("/:id/branches/sync", getRepositoryBranchSyncStatus);

@@ -232,21 +232,50 @@ const deleteRepositoryWebhook = async ({
   }
 };
 
+const getGithubRepositoryWebhooks = async ({
+  accessToken,
+  owner,
+  repository,
+}) => {
+  const response = await githubApi.get(
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/hooks`,
+    {
+      ...authConfig(accessToken),
+      params: { per_page: 100 },
+    }
+  );
+  return Array.isArray(response.data) ? response.data : [];
+};
+
 const getGithubWebhookDeliveries = async ({
   accessToken,
   owner,
   repository,
   webhookId,
-  perPage = 30,
+  perPage = 50,
 }) => {
   const response = await githubApi.get(
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/hooks/${encodeURIComponent(webhookId)}/deliveries`,
     {
       ...authConfig(accessToken),
-      params: { per_page: Math.min(Math.max(Number(perPage) || 30, 1), 100) },
+      params: { per_page: Math.min(Math.max(Number(perPage) || 50, 1), 100) },
     }
   );
   return Array.isArray(response.data) ? response.data : [];
+};
+
+const getGithubWebhookDeliveryDetails = async ({
+  accessToken,
+  owner,
+  repository,
+  webhookId,
+  deliveryId,
+}) => {
+  const response = await githubApi.get(
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/hooks/${encodeURIComponent(webhookId)}/deliveries/${encodeURIComponent(deliveryId)}`,
+    authConfig(accessToken)
+  );
+  return response.data;
 };
 
 const redeliverGithubWebhookDelivery = async ({
@@ -277,6 +306,8 @@ module.exports = {
   configureRepositoryWebhook,
   setRepositoryWebhookActive,
   deleteRepositoryWebhook,
+  getGithubRepositoryWebhooks,
   getGithubWebhookDeliveries,
+  getGithubWebhookDeliveryDetails,
   redeliverGithubWebhookDelivery,
 };
