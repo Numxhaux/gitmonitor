@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import {
   X, Activity, GitCommit, GitPullRequest, CircleDot, FileCode, FileJson, FileImage,
   FileText, FileSpreadsheet, FileArchive, Clock, User, Hash, GitBranch, Box, Search,
@@ -163,11 +165,41 @@ function EventDetails({ event, onClose }) {
                 {event.actionLabel || event.state ? ` · ${event.actionLabel || event.state}` : ''}
               </h3>
               {event.title && <p className="event-details-info-value">{event.title}</p>}
+              {event.type === 'pull_request' && (
+                <p className="event-details-info-value">
+                  PR created by: {event.pullRequestAuthor || 'Unknown'}
+                </p>
+              )}
               {event.url && (
                 <a className="event-details-github-link" href={event.url} target="_blank" rel="noreferrer">
                   Open on GitHub
                 </a>
               )}
+            </div>
+          )}
+
+          {event.type === 'pull_request' && (
+            <div className="event-details-section">
+              <h3 className="event-details-section-title">Issue / purpose</h3>
+              <div className="event-details-info-value event-details-markdown">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    a: ({ href, children, ...props }) => (
+                      <a href={href} target="_blank" rel="noreferrer" {...props}>
+                        {children}
+                      </a>
+                    ),
+                    table: ({ children, ...props }) => (
+                      <div className="event-details-markdown-table-wrap">
+                        <table {...props}>{children}</table>
+                      </div>
+                    ),
+                  }}
+                >
+                  {event.bodySnippet || 'No description or linked issue details were provided.'}
+                </ReactMarkdown>
+              </div>
             </div>
           )}
 

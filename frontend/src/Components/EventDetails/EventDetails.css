@@ -153,6 +153,82 @@
   word-break: break-all;
 }
 
+.event-details-markdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.event-details-markdown h1,
+.event-details-markdown h2,
+.event-details-markdown h3,
+.event-details-markdown h4,
+.event-details-markdown h5,
+.event-details-markdown h6 {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.event-details-markdown ul,
+.event-details-markdown ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.event-details-markdown blockquote {
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--accent);
+  color: var(--text-secondary);
+}
+
+.event-details-markdown a {
+  color: var(--accent-hover);
+}
+
+.event-details-markdown code {
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.event-details-markdown pre {
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+}
+
+.event-details-markdown pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.event-details-markdown-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.event-details-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.event-details-markdown th,
+.event-details-markdown td {
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
 .event-details-github-link {
   display: inline-block;
   margin-top: var(--space-2);
