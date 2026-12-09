@@ -144,7 +144,23 @@ const chunkText = (
 
 const tokenize = (text) => {
   if (!text || typeof text !== "string") return [];
-  return text.toLowerCase().split(/[^a-z0-9_]+/).filter((token) => token.length > 1);
+  const tokens = new Set();
+  const add = (raw) => {
+    const token = raw.toLowerCase();
+    if (token.length > 1) tokens.add(token);
+  };
+  for (const word of text.split(/[^a-zA-Z0-9_]+/)) {
+    if (!word) continue;
+    add(word); // original identifier stays searchable as a whole
+    if (word.includes("_")) {
+      for (const part of word.split("_")) add(part); // snake_case sub-tokens
+    }
+    const camelParts = word.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);
+    if (camelParts.length > 1) {
+      for (const part of camelParts) add(part); // camelCase sub-tokens
+    }
+  }
+  return [...tokens];
 };
 
 const cosineSimilarity = (vecA, vecB) => {
