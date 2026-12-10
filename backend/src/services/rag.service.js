@@ -897,11 +897,21 @@ const rerankChunks = async ({ question, candidates, topK = TOP_K_CHUNKS }) => {
       .sort((a, b) => b.score - a.score);
   }
 
-  // Pack final chunks within MAX_RAG_CONTEXT_TOKENS budget.
+  // Pack final chunks within MAX_RAG_CONTEXT_TOKENS budget, with a per-file cap so one
+  // large file cannot crowd out the other relevant files. The cap relaxes when few
+  // distinct files are available: max(2, ceil(topK / distinctFiles)) keeps at least two
+  // slots per file when there are few of them, and never below two otherwise.
+  const distinctFiles = new Set(reranked.map((item) => item.path)).size;
+  const perFileCap = Math.max(2, Math.ceil(topK / Math.max(distinctFiles, 1)));
   const selected = [];
+  const usedPerPath = new Map();
   let totalTokens = 0;
   for (const item of reranked) {
     if (selected.length >= topK) break;
+    const pathCount = usedPerPath.get(item.path) || 0;
+    if (pathCount >= perFileCap) {
+      continue;
+    }
     const itemTokens = estimateTokens(item.content);
     if (totalTokens + itemTokens > MAX_RAG_CONTEXT_TOKENS && selected.length > 0) {
       continue;
@@ -915,6 +925,7 @@ const rerankChunks = async ({ question, candidates, topK = TOP_K_CHUNKS }) => {
       snippet: item.content.slice(0, 360),
       content: item.content,
     });
+    usedPerPath.set(item.path, pathCount + 1);
     totalTokens += itemTokens;
   }
 

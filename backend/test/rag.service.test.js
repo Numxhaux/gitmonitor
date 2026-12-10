@@ -223,6 +223,70 @@ test("rerankChunks boosts exact phrase and activity-aligned sources within token
   assert.ok(chunks[0].snippet.includes("webhook signature"));
 });
 
+test("rerankChunks caps chunks per file so one file cannot crowd out the others", async () => {
+  // Eight candidates: six from one dominant file (all higher-scored than the rest), two
+  // from a second file. With 2 distinct files and topK=8 the per-file cap is 4, so the
+  // dominant file keeps 4 slots and the other file's chunks still get in.
+  const dominant = Array.from({ length: 6 }, (_, i) => ({
+    sourceType: "file",
+    path: "src/big-module.js",
+    startLine: i * 10 + 1,
+    endLine: i * 10 + 10,
+    score: 0.9 - i * 0.01,
+    content: `Chunk ${i} of the big module about authentication middleware handling tokens and sessions.`,
+  }));
+  const other = [
+    {
+      sourceType: "file",
+      path: "src/small-helper.js",
+      startLine: 1,
+      endLine: 10,
+      score: 0.4,
+      content: "Small helper for authentication tokens.",
+    },
+    {
+      sourceType: "file",
+      path: "src/small-helper.js",
+      startLine: 11,
+      endLine: 20,
+      score: 0.39,
+      content: "Second small helper chunk for authentication sessions.",
+    },
+  ];
+
+  const { chunks } = await rerankChunks({
+    question: "authentication tokens",
+    candidates: [...dominant, ...other],
+    topK: 8,
+  });
+
+  const fromDominant = chunks.filter((c) => c.path === "src/big-module.js").length;
+  const fromOther = chunks.filter((c) => c.path === "src/small-helper.js").length;
+  assert.equal(fromDominant, 4);
+  assert.equal(fromOther, 2);
+  assert.equal(chunks.length, 6);
+});
+
+test("rerankChunks relaxes the per-file cap when a single file supplies everything", async () => {
+  const oneFile = Array.from({ length: 6 }, (_, i) => ({
+    sourceType: "file",
+    path: "src/only-module.js",
+    startLine: i * 10 + 1,
+    endLine: i * 10 + 10,
+    score: 0.9 - i * 0.01,
+    content: `Chunk ${i} of the only module about authentication middleware.`,
+  }));
+
+  const { chunks } = await rerankChunks({
+    question: "authentication",
+    candidates: oneFile,
+    topK: 8,
+  });
+
+  assert.equal(chunks.length, 6);
+  assert.equal(chunks.filter((c) => c.path === "src/only-module.js").length, 6);
+});
+
 test("rewriteSearchQuery augments short follow-ups from conversation history when offline", async () => {
   const prevKey = process.env.NVIDIA_API_KEY;
   delete process.env.NVIDIA_API_KEY;
