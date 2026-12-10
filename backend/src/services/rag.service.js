@@ -30,6 +30,9 @@ const CANDIDATE_K = 24;
 const TOP_K_CHUNKS = 8;
 const MAX_RAG_CONTEXT_TOKENS = 4200;
 const EMBEDDING_BATCH_SIZE = 16;
+// Reciprocal Rank Fusion constant, mirrored from pgvector.service.js so the in-process
+// hybrid ranker and the pgvector ranker score the same way.
+const RRF_K = 60;
 
 const CODE_BOUNDARY_REGEX =
   /^(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var)|(?:async\s+)?function\s+\w+|class\s+\w+|const\s+\w+\s*=\s*(?:async\s*)?\([^)]*\)\s*=>|def\s+\w+|async\s+def\s+\w+|func\s+\w+|(?:router|app)\.(?:get|post|put|patch|delete|use)\(|(?:describe|it|test)\()/;
@@ -931,31 +934,43 @@ const rerankChunks = async ({ question, candidates, topK = TOP_K_CHUNKS }) => {
 
 /**
  * Score and retrieve top relevant RAG chunks using Stage 1 hybrid search + Stage 2 reranking.
+ *
+ * Hybrid fusion uses Reciprocal Rank Fusion instead of a linear blend: the vector
+ * similarity and the lexical score live on different scales, so a weighted sum lets one
+ * signal dominate wherever its values are larger. RRF ranks each signal separately and
+ * combines the ranks (1 / (RRF_K + rank)), the same way fuseHybridRanks() in
+ * pgvector.service.js does, so the in-process and pgvector paths agree.
  */
 const rankChunksForQuestion = ({ chunks, queryTokens, queryEmbedding, topK = TOP_K_CHUNKS }) => {
   if (!Array.isArray(chunks) || chunks.length === 0) return [];
 
-  const lexicalScores = chunks.map((chunk) => scoreLexicalChunk(queryTokens, chunk));
-  const maxLexical = Math.max(...lexicalScores, 1);
-
-  const scored = chunks.map((chunk, idx) => {
-    const lexicalNorm = lexicalScores[idx] / maxLexical;
+  const withSignals = chunks.map((chunk) => {
+    const lexical = scoreLexicalChunk(queryTokens, chunk);
     const vectorScore =
       queryEmbedding && Array.isArray(chunk.embedding) && chunk.embedding.length > 0
         ? Math.max(0, cosineSimilarity(queryEmbedding, chunk.embedding))
         : null;
+    return { chunk, lexical, vectorScore };
+  });
 
-    const combinedScore =
-      vectorScore !== null
-        ? 0.65 * vectorScore + 0.35 * lexicalNorm
-        : lexicalNorm;
+  // Rank each signal separately (1-based), mirroring fuseHybridRanks' index + 1.
+  const byVector = [...withSignals].sort((a, b) => (b.vectorScore ?? -1) - (a.vectorScore ?? -1));
+  const byLexical = [...withSignals].sort((a, b) => b.lexical - a.lexical);
+  const vectorRank = new Map(byVector.map((entry, index) => [entry, index + 1]));
+  const lexicalRank = new Map(byLexical.map((entry, index) => [entry, index + 1]));
 
+  const scored = withSignals.map((entry) => {
+    let rrfScore = 1 / (RRF_K + lexicalRank.get(entry));
+    if (entry.vectorScore !== null) {
+      rrfScore += 1 / (RRF_K + vectorRank.get(entry));
+    }
+    const chunk = entry.chunk;
     return {
       sourceType: chunk.sourceType,
       path: chunk.path,
       startLine: chunk.startLine || null,
       endLine: chunk.endLine || null,
-      score: Number(combinedScore.toFixed(4)),
+      score: Number(rrfScore.toFixed(4)),
       snippet: (chunk.content || "").slice(0, 360),
       content: chunk.content,
     };

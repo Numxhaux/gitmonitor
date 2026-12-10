@@ -64,6 +64,88 @@ test("ranks chunks using hybrid vector similarity and lexical keyword match", ()
   assert.ok(ranked[0].score > ranked[1].score);
 });
 
+test("RRF fusion lets a strong lexical match beat a scale-dominant vector match", () => {
+  const chunks = [
+    {
+      sourceType: "file",
+      path: "src/vector-only.js",
+      startLine: 1,
+      endLine: 5,
+      content: "Unrelated utility code.",
+      embedding: [1.0, 0.0, 0.0],
+    },
+    {
+      sourceType: "file",
+      path: "src/lexical-strong.js",
+      startLine: 1,
+      endLine: 5,
+      content: "jwt auth token verification middleware.",
+      embedding: [0.3, 0.954, 0.0],
+    },
+    {
+      sourceType: "file",
+      path: "src/partial-match.js",
+      startLine: 1,
+      endLine: 5,
+      content: "jwt auth helper.",
+      embedding: [0.1, 0.995, 0.0],
+    },
+    {
+      sourceType: "file",
+      path: "src/irrelevant.js",
+      startLine: 1,
+      endLine: 5,
+      content: "Something else entirely.",
+      embedding: [0.0, 0.0, 0.0],
+    },
+  ];
+
+  // Vector rank 1 goes to vector-only.js (cos 1.0), lexical rank 1 to lexical-strong.js.
+  // The old linear blend (0.65*vector + 0.35*lexicalNorm) let the vector-only chunk win
+  // (0.65 vs 0.545); RRF ranks each signal separately and fuses the ranks, so the chunk
+  // that is near-best on BOTH signals (1/61 + 1/62) beats the best-on-one (1/61 + 1/63).
+  const ranked = rankChunksForQuestion({
+    chunks,
+    queryTokens: ["jwt", "auth", "token"],
+    queryEmbedding: [1.0, 0.0, 0.0],
+    topK: 4,
+  });
+
+  assert.equal(ranked[0].path, "src/lexical-strong.js");
+  assert.equal(ranked[0].score, Number((1 / 61 + 1 / 62).toFixed(4)));
+  assert.equal(ranked[1].path, "src/vector-only.js");
+});
+
+test("RRF falls back to lexical ranks when no embeddings are available", () => {
+  const chunks = [
+    {
+      sourceType: "file",
+      path: "src/a.js",
+      startLine: 1,
+      endLine: 5,
+      content: "plain content",
+    },
+    {
+      sourceType: "file",
+      path: "src/b.js",
+      startLine: 1,
+      endLine: 5,
+      content: "jwt auth token content",
+    },
+  ];
+
+  const ranked = rankChunksForQuestion({
+    chunks,
+    queryTokens: ["jwt", "auth", "token"],
+    queryEmbedding: null,
+    topK: 2,
+  });
+
+  assert.equal(ranked[0].path, "src/b.js");
+  assert.equal(ranked[0].score, Number((1 / 61).toFixed(4)));
+  assert.equal(ranked[1].score, Number((1 / 62).toFixed(4)));
+});
+
 test("computes cosine similarity safely", () => {
   assert.equal(Math.round(cosineSimilarity([1, 0], [1, 0]) * 1000), 1000);
   assert.equal(cosineSimilarity([1, 0], [0, 1]), 0);
