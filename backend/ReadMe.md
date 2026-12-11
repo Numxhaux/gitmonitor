@@ -31,9 +31,12 @@ placeholders only:
 | `FRONTEND_URL` | Frontend origin used for OAuth redirects and backend CORS, without a trailing slash. Local default: `http://localhost:5173`. |
 | `BACKEND_PUBLIC_URL` | Public backend origin, such as `https://api.example.com`. Used to configure each repository webhook at `<BACKEND_PUBLIC_URL>/api/webhooks/github`. |
 | `GITHUB_WEBHOOK_SECRET` | Strong secret shared with GitHub webhook configuration. The backend verifies each `X-Hub-Signature-256` header before processing a delivery. |
-| `NVIDIA_API_KEY` | Backend-only key for NVIDIA's hosted chat API. Selected repository snippets and aggregate analytics, including private repositories, are sent to NVIDIA. |
+| `NVIDIA_API_KEY` | Backend-only key for NVIDIA's hosted chat and embeddings API. Selected repository snippets and aggregate analytics, including private repositories, are sent to NVIDIA. |
 | `NVIDIA_API_BASE_URL` | NVIDIA API base. Default: `https://integrate.api.nvidia.com/v1`. |
 | `NVIDIA_CHAT_MODEL` | Chat model slug. Default: `nvidia/nemotron-3.5-lightning-30b-a3b`. |
+| `NVIDIA_EMBEDDING_MODEL` | Embedding model slug (`input_type`: `passage` / `query`). Default: `nvidia/nv-embedqa-e5-v5`. |
+| `PGVECTOR_DATABASE_URL` | Optional PostgreSQL + `pgvector` connection string (e.g., Neon). Enables HNSW + `tsvector` RRF hybrid RAG search and `user_memories`. |
+| `PGVECTOR_EMBEDDING_DIM` | Vector dimension used for `pgvector` tables. Default: `1024`. |
 
 For local GitHub OAuth, create a GitHub OAuth App and register the exact value
 of `GITHUB_CALLBACK_URL`. For deployment, register the HTTPS callback URL for
@@ -87,36 +90,48 @@ Authenticated API routes:
 | `GET /api/events/:id` | Load an event and its persisted commit details. |
 | `GET /api/events/dashboard` | Return dashboard totals, weekly activity, and recent events. |
 | `GET /api/ai/repositories` | List repositories connected to the signed-in Monitor user from MongoDB. |
-| `POST /api/ai/chat` | Analyze repository file context and stored activity for an owned repository. |
+| `POST /api/ai/chat` | Analyze repository file context and stored activity for an owned repository (non-streaming). |
+| `POST /api/ai/chat/stream` | Stream dual-mode AI chat and repository RAG responses via Server-Sent Events (`text/event-stream`). |
+| `GET /api/ai/sessions` | List saved chat sessions for the signed-in user (`POST`, `GET /:sessionId`, and `DELETE /:sessionId` also supported). |
+| `POST /api/ai/sessions/:sessionId/messages/:messageId/feedback` | Record thumbs-up/down feedback and optional correction reports (`user_memories` / MongoDB) to guide future responses. |
 
 ## Repository activity analysis
 
-The AI page uses the signed-in user's GitHub OAuth access token to read the
-selected repository's default-branch tree and retrieve a bounded set of README,
-test, manifest, and query-relevant source files. It skips common generated,
-dependency, fixture, lock, and credential files; redacts common secret formats;
-and limits retrieved context to ten files and 24,000 characters. It also reads
-MongoDB webhook/commit analytics: recent activity covers the last 30 UTC
-calendar days, while historical branch analytics use the stored branch
-inventory and deduplicated branch commits. Contributor rankings are based on
-unique stored branch commits. Full contributor history requires a completed
-branch sync. Answers cite the repository paths used as context when applicable.
+The AI page uses a dual-mode assistant (general chat vs. repository RAG +
+statistics) backed by PostgreSQL **`pgvector`** (HNSW cosine + `tsvector` GIN
+hybrid search with Reciprocal Rank Fusion) and a **MongoDB** fallback. During
+indexing, it reads the selected repository's default-branch tree using the
+signed-in user's GitHub OAuth access token, **indexes all `README*` and
+Markdown docs in full** (`.md`, `.mdx`, `.rst`, up to 500 KB using
+structure-aware chunking), and indexes up to 120 prioritized manifest, test,
+and source code files (`<= 80 KB`) alongside dynamic MongoDB activity chunks
+(recent events, commits, and branches). It skips generated, dependency,
+fixture, lock, and `.env`/credential files, redacts common secret formats
+before persistence, and packs top reranked chunks within a 4,200-token context
+budget. It also reads MongoDB webhook/commit analytics: recent activity covers
+the last 30 UTC calendar days, while historical branch analytics use the stored
+branch inventory and deduplicated branch commits. Contributor rankings are based
+on unique stored branch commits. Full contributor history requires a completed
+branch sync. Answers cite the repository paths and line ranges used as context
+when applicable.
 
 The user's question, selected repository file snippets, and aggregate statistics
-are sent to NVIDIA's hosted chat API for both public and private repositories.
-This is disclosed in the AI page; do not enable this integration for repositories
-whose content must not leave your environment. Set `NVIDIA_API_KEY`,
-`NVIDIA_API_BASE_URL`, and `NVIDIA_CHAT_MODEL` in `backend/.env`; keep the API
-key backend-only. The default model is
-`nvidia/nemotron-3.5-lightning-30b-a3b`. Trial availability, model access, and
-rate limits depend on the NVIDIA account; check the current catalog terms and
-quota rather than assuming unlimited free usage. The repository must be
-connected to the signed-in Monitor user and have webhook/commit records in the
-database to provide analytics.
+are sent to NVIDIA's hosted chat and embeddings APIs for both public and private
+repositories. This is disclosed in the AI page; do not enable this integration
+for repositories whose content must not leave your environment. Set
+`NVIDIA_API_KEY`, `NVIDIA_API_BASE_URL`, `NVIDIA_CHAT_MODEL`, and
+`NVIDIA_EMBEDDING_MODEL` (plus optional `PGVECTOR_DATABASE_URL` and
+`PGVECTOR_EMBEDDING_DIM`) in `backend/.env`; keep the API key backend-only. The
+default chat model is `nvidia/nemotron-3.5-lightning-30b-a3b` and the default
+embedding model is `nvidia/nv-embedqa-e5-v5`. Trial availability, model access,
+and rate limits depend on the NVIDIA account; check the current catalog terms
+and quota rather than assuming unlimited free usage. The repository must be
+connected to the signed-in Monitor user to run RAG queries and provide
+analytics.
 
-The older vector index is no longer queried by this workflow. Previously
-generated vector documents, if present in MongoDB, are not used or sent. Never
-place the NVIDIA key in frontend configuration.
+User thumbs-up confirmations and thumbs-down correction reports are stored in
+MongoDB and `pgvector` (`user_memories`) to guide future answers. Never place
+the NVIDIA key or database credentials in frontend configuration.
 
 Webhook deliveries are signature-verified and associated only with a
 repository already connected to the Monitor user. GitHub senders are stored as
