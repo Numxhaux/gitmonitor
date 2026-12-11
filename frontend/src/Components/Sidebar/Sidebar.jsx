@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { GitFork, LayoutDashboard, Activity, GitBranch, GitCommit, Bot, Settings, X } from 'lucide-react';
 import './Sidebar.css';
 
@@ -10,21 +11,29 @@ const navItems = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
-function Sidebar({ page, monitoredCount, onNavigate, mobileNavOpen, setMobileNavOpen }) {
+function Sidebar({ page, monitoredCount, onNavigate, mobileNavOpen, onMobileNavClose }) {
+  const closeButtonRef = useRef(null);
+
+  useEffect(() => {
+    if (mobileNavOpen) closeButtonRef.current?.focus({ preventScroll: true });
+  }, [mobileNavOpen]);
+
   return (
     <>
       {mobileNavOpen && (
-        <div className="sidebar-overlay" onClick={() => setMobileNavOpen(false)} />
+        <div className="sidebar-overlay" onClick={onMobileNavClose} />
       )}
-      <aside className={`sidebar ${mobileNavOpen ? 'sidebar--open' : ''}`}>
+      <aside id="app-sidebar" className={`sidebar ${mobileNavOpen ? 'sidebar--open' : ''}`}>
         <div className="sidebar-header">
           <div className="sidebar-brand">
             <GitFork size={22} />
             <span className="sidebar-brand-text">GitHub Monitor</span>
           </div>
           <button
+            type="button"
             className="sidebar-close"
-            onClick={() => setMobileNavOpen(false)}
+            onClick={onMobileNavClose}
+            ref={closeButtonRef}
             aria-label="Close menu"
           >
             <X size={20} />
@@ -37,6 +46,9 @@ function Sidebar({ page, monitoredCount, onNavigate, mobileNavOpen, setMobileNav
             return (
               <button
                 key={item.id}
+                type="button"
+                aria-label={item.label}
+                aria-current={active ? "page" : undefined}
                 className={`sidebar-item ${active ? 'sidebar-item--active' : ''}`}
                 onClick={() => onNavigate(item.id)}
               >
