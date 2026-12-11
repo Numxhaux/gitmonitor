@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import EventDetails from "../../Components/EventDetails/EventDetails";
 import { getEvent, getEventFilters, getEvents } from "../../api/event.api";
 import { recoverAllWebhooks } from "../../api/repository.api";
+import EventDateFilters from "./EventDateFilters";
 import "./Events.css";
 
 const defaultEventTypes = [
@@ -49,6 +50,7 @@ function Events({ selectedRepositoryId }) {
   const [actionOptions, setActionOptions] = useState([]);
   const [branchFilter, setBranchFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
+  const [dateBounds, setDateBounds] = useState({});
   const [events, setEvents] = useState([]);
   const [branches, setBranches] = useState(["all"]);
   const [users, setUsers] = useState(["all"]);
@@ -70,6 +72,7 @@ function Events({ selectedRepositoryId }) {
     branch: branchFilter,
     actor: userFilter,
     search: search.trim() || undefined,
+    ...dateBounds,
     refreshKey,
   });
   const loading = loadedKey !== requestKey;
@@ -314,6 +317,8 @@ function Events({ selectedRepositoryId }) {
             ))}
           </select>
         </div>
+
+        <EventDateFilters bounds={dateBounds} onChange={(bounds) => updateFilter(setDateBounds, bounds)} />
       </div>
 
       <div className="events-table glass" aria-busy={loading}>

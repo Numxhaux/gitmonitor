@@ -117,7 +117,7 @@ flowchart TD
 ### E. Dashboard, Events & AI Assistant
 
 - **Dashboard (`/dashboard`)**: Aggregates 7-day activity, total events, pushes, PRs, issues, and recent events via `GET /api/events/dashboard`.
-- **Events (`/events`)**: Filterable/searchable paginated log (`GET /api/events`, `GET /api/events/filters`, `GET /api/events/:id`) showing commit diffs and changed files.
+- **Events (`/events`)**: Filterable/searchable paginated log (`GET /api/events`, `GET /api/events/filters`, `GET /api/events/:id`) showing commit diffs and changed files. Use **From**/**To** for inclusive local calendar days (either date may be left open), or choose a rolling quick range. **Clear dates** leaves other filters intact.
 - **Branches (`/branches`)**: Branch inventory, sync controls, and paginated per-branch commits and contributor rankings.
 - **AI Chat & RAG (`/ai`)**: Dual-mode streaming assistant handling general OpenAI-style conversation and grounded repository RAG + statistical analysis (detailed in [RAG_FLOW.md](file:///e:/gitmonitor/docs/RAG_FLOW.md)).
 
