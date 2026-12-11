@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, Route, Routes } from "react-router-dom";
 import { toast } from "sonner";
 import Dashboard from "../../Pages/Dashboard/Dashboard";
@@ -16,6 +16,7 @@ const AppLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileMenuButtonRef = useRef(null);
   const [repositories, setRepositories] = useState([]);
   const { user, setUser } = useAuth();
   const [selectedRepositoryId, setSelectedRepositoryId] = useState(
@@ -57,8 +58,27 @@ const AppLayout = () => {
     }
   };
 
-  const handleNavigate = (target) => {
+  const closeMobileNav = useCallback(() => {
     setMobileNavOpen(false);
+    mobileMenuButtonRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined;
+
+    const handleEscape = (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      event.preventDefault();
+      closeMobileNav();
+    };
+
+    // Let any open modal handle Escape at the document level first.
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [mobileNavOpen, closeMobileNav]);
+
+  const handleNavigate = (target) => {
+    if (mobileNavOpen) closeMobileNav();
     window.scrollTo(0, 0);
     navigate(`/${target}`);
   };
@@ -74,7 +94,7 @@ const AppLayout = () => {
         monitoredCount={monitoredCount}
         onNavigate={handleNavigate}
         mobileNavOpen={mobileNavOpen}
-        setMobileNavOpen={setMobileNavOpen}
+        onMobileNavClose={closeMobileNav}
       />
 
       <div className="app-main">
@@ -85,6 +105,8 @@ const AppLayout = () => {
           user={user}
           onNavigate={handleNavigate}
           onMobileMenu={() => setMobileNavOpen(true)}
+          mobileNavOpen={mobileNavOpen}
+          mobileMenuButtonRef={mobileMenuButtonRef}
         />
 
         <main className="app-content">

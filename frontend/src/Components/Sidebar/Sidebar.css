@@ -61,7 +61,7 @@
   font-size: 14px;
   font-weight: 500;
   position: relative;
-  transition: all var(--transition);
+  transition: background var(--transition), color var(--transition);
   width: 100%;
   text-align: left;
 }
@@ -169,10 +169,12 @@
 @media (max-width: 768px) {
   .sidebar {
     width: 260px;
+    visibility: hidden;
     transform: translateX(-100%);
     transition: transform var(--transition);
   }
   .sidebar--open {
+    visibility: visible;
     transform: translateX(0);
   }
   .sidebar-overlay {
