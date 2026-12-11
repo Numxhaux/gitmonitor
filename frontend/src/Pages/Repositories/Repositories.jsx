@@ -3,6 +3,7 @@ import { gsap } from "gsap";
 import { Plus, X, GitFork as Github, GitBranch, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import RepositoryCard from "../../Components/RepositoryCard/RepositoryCard";
+import { useModalDialog } from "../../hooks/useModalDialog";
 import {
   connectRepository,
   deleteRepository,
@@ -92,6 +93,8 @@ function Repositories({
     setRepositorySearch("");
     setError("");
   };
+
+  const { dialogProps, titleProps } = useModalDialog(showAdd, closeDialog);
 
   const handleConnect = async (event) => {
     event.preventDefault();
@@ -233,9 +236,9 @@ function Repositories({
       {showAdd && (
         <>
           <div className="repos-modal-overlay" onClick={closeDialog} />
-          <form className="repos-modal glass-strong" onSubmit={handleConnect}>
+          <form {...dialogProps} className="repos-modal glass-strong" onSubmit={handleConnect}>
             <div className="repos-modal-header">
-              <h2 className="repos-modal-title">
+              <h2 {...titleProps} className="repos-modal-title">
                 <Github size={20} />
                 Add Repository
               </h2>

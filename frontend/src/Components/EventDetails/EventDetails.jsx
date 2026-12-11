@@ -14,6 +14,7 @@ import {
   SiElixir, SiLua, SiFortran, SiJulia, SiR, SiReact, SiSass, SiVuedotjs,
   SiSvelte, SiAstro, SiYaml, SiToml, SiJupyter,
 } from 'react-icons/si';
+import { useModalDialog } from '../../hooks/useModalDialog';
 import './EventDetails.css';
 
 const typeConfig = {
@@ -75,6 +76,7 @@ const fileIconFor = (file) => {
 
 function EventDetails({ event, onClose }) {
   const [fileSearch, setFileSearch] = useState({ eventId: null, query: '' });
+  const { dialogProps, titleProps } = useModalDialog(Boolean(event), onClose);
   if (!event) return null;
   const type = typeConfig[event.type] || {
     icon: Activity,
@@ -92,14 +94,14 @@ function EventDetails({ event, onClose }) {
   return (
     <>
       <div className="event-details-overlay" onClick={onClose} />
-      <aside className="event-details">
+      <aside {...dialogProps} className="event-details">
         <div className="event-details-header">
           <div className="event-details-title">
             <div className={`event-details-type-icon event-details-type-icon--${type.color}`}>
               <TypeIcon size={18} />
             </div>
             <div>
-              <h2 className="event-details-heading">{event.activityLabel || type.label}</h2>
+              <h2 {...titleProps} className="event-details-heading">{event.activityLabel || type.label}</h2>
               <span className="event-details-id">{event.id}</span>
             </div>
           </div>
