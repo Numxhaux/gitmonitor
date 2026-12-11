@@ -21,6 +21,8 @@ function Navbar({
   user,
   onNavigate,
   onMobileMenu,
+  mobileNavOpen,
+  mobileMenuButtonRef,
 }) {
   const [repoOpen, setRepoOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -75,7 +77,15 @@ function Navbar({
 
   return (
     <header className="navbar glass-strong">
-      <button className="navbar-menu-btn" onClick={onMobileMenu} aria-label="Open menu">
+      <button
+        type="button"
+        className="navbar-menu-btn"
+        onClick={onMobileMenu}
+        aria-label="Open menu"
+        aria-expanded={mobileNavOpen}
+        aria-controls="app-sidebar"
+        ref={mobileMenuButtonRef}
+      >
         <Menu size={20} />
       </button>
 
